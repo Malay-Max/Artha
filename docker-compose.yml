@@ -10,7 +10,7 @@ services:
       - ARTHA_PORT=8000
       - ARTHA_AUTH_TOKEN=${ARTHA_AUTH_TOKEN:-change-me-to-a-secure-random-token}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${ARTHA_HOST_PORT:-8001}:8000"
     networks:
       - openclaw-net
     cap_drop:
