@@ -1,6 +1,9 @@
+import logging
 from datetime import date as date_today_mod, datetime
 from artha.server import mcp
 from artha.db import get_db
+
+logger = logging.getLogger("artha.tools.transactions")
 
 
 def _handle_tags(db, transaction_id: int, tags: list[str]):
@@ -71,7 +74,9 @@ def add_transaction(
     notes: str | None = None,
 ) -> dict:
     """Add a new income or expense transaction. Auto-updates account balance. If no account is specified, uses the primary account. If no date, uses today."""
+    logger.info(f"[TOOL] add_transaction called: amount={amount}, type='{type}', desc='{description}', account_id={account_id}")
     if type not in ("income", "expense"):
+        logger.warning(f"[TOOL] add_transaction invalid type: {type}")
         return {"error": "Type must be 'income' or 'expense'"}
 
     try:
@@ -81,6 +86,7 @@ def add_transaction(
                 cursor = db.execute("SELECT id FROM accounts WHERE is_primary = 1")
                 row = cursor.fetchone()
                 if not row:
+                    logger.warning("[TOOL] add_transaction: no primary account found")
                     return {"error": "No account specified and no primary account found"}
                 account_id = row["id"]
 
@@ -105,9 +111,12 @@ def add_transaction(
                 _handle_tags(db, tx_id, tags)
 
             db.commit()
-            return _get_transaction_dict(db, tx_id)
+            result = _get_transaction_dict(db, tx_id)
+            logger.info(f"[TOOL] add_transaction SUCCESS: created tx id={tx_id}, amount={amount}, new_balance updated")
+            return result
 
     except Exception as e:
+        logger.error(f"[TOOL] add_transaction ERROR: {e}", exc_info=True)
         return {"error": str(e)}
 
 

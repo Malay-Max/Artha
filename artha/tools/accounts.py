@@ -1,6 +1,9 @@
+import logging
 from datetime import datetime
 from artha.server import mcp
 from artha.db import get_db
+
+logger = logging.getLogger("artha.tools.accounts")
 
 @mcp.tool()
 def create_account(
@@ -15,7 +18,9 @@ def create_account(
     is_primary: bool = False
 ) -> dict:
     """Create a new account. Type must be one of: bank, credit_card, cash, digital_wallet."""
+    logger.info(f"[TOOL] create_account called: name='{name}', type='{type}', balance={balance}, bank='{bank_name}'")
     if type not in ['bank', 'credit_card', 'cash', 'digital_wallet']:
+        logger.warning(f"[TOOL] create_account invalid type: {type}")
         return {"error": f"Invalid account type: {type}"}
         
     try:
@@ -35,13 +40,17 @@ def create_account(
             db.commit()
             
             cursor = db.execute("SELECT * FROM accounts WHERE id = ?", (account_id,))
-            return dict(cursor.fetchone())
+            account = dict(cursor.fetchone())
+            logger.info(f"[TOOL] create_account SUCCESS: created account id={account_id}, name='{name}'")
+            return account
     except Exception as e:
+        logger.error(f"[TOOL] create_account ERROR: {e}", exc_info=True)
         return {"error": str(e)}
 
 @mcp.tool()
 def list_accounts() -> dict:
     """Return all accounts as a list of dicts, with a total count. Include available_credit for credit cards."""
+    logger.info("[TOOL] list_accounts called")
     try:
         with get_db() as db:
             cursor = db.execute("SELECT * FROM accounts ORDER BY name ASC")
