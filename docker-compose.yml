@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  artha:
+    build: .
+    volumes:
+      - ./data:/data
+    environment:
+      - ARTHA_DB_PATH=/data/artha.db
+      - ARTHA_PORT=8000
+      - ARTHA_AUTH_TOKEN=${ARTHA_AUTH_TOKEN:-change-me-to-a-secure-random-token}
+    ports:
+      - "127.0.0.1:8000:8000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
