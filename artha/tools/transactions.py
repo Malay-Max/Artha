@@ -6,6 +6,50 @@ from artha.db import get_db
 logger = logging.getLogger("artha.tools.transactions")
 
 
+def _is_credit_card(db, account_id: int) -> bool:
+    """Check if an account is a credit card."""
+    cursor = db.execute("SELECT type FROM accounts WHERE id = ?", (account_id,))
+    row = cursor.fetchone()
+    return row is not None and row["type"] == "credit_card"
+
+
+def _adjust_balance_for_expense(db, account_id: int, amount: float):
+    """Debit an account for an expense. CC: balance goes UP (dues increase). Others: balance goes DOWN."""
+    if _is_credit_card(db, account_id):
+        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, account_id))
+    else:
+        db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, account_id))
+
+
+def _adjust_balance_for_income(db, account_id: int, amount: float):
+    """Credit an account for income. CC: balance goes DOWN (dues decrease). Others: balance goes UP."""
+    if _is_credit_card(db, account_id):
+        db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, account_id))
+    else:
+        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, account_id))
+
+
+def _reverse_balance_effect(db, tx: dict):
+    """Reverse the balance effect of a transaction (for updates and deletes)."""
+    if tx["type"] == "income":
+        # Reverse income: undo the credit
+        if _is_credit_card(db, tx["account_id"]):
+            db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+        else:
+            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+    elif tx["type"] == "expense":
+        # Reverse expense: undo the debit
+        if _is_credit_card(db, tx["account_id"]):
+            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+        else:
+            db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+    elif tx["type"] == "transfer":
+        # Reverse transfer: add back to source, remove from destination
+        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+        if tx["to_account_id"]:
+            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["to_account_id"]))
+
+
 def _handle_tags(db, transaction_id: int, tags: list[str]):
     """Create/link tags for a transaction. Replaces existing tags."""
     db.execute("DELETE FROM transaction_tags WHERE transaction_id = ?", (transaction_id,))
@@ -29,6 +73,20 @@ def _handle_tags(db, transaction_id: int, tags: list[str]):
             "INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)",
             (transaction_id, tag_id),
         )
+
+
+def _clean_tx(tx: dict) -> dict:
+    """Strip null/internal fields from a transaction dict for cleaner output."""
+    skip_if_null = {'to_account_id', 'to_account_name', 'notes', 'import_hash', 'category_id', 'category_name'}
+    skip_always = {'import_hash'}
+    result = {}
+    for k, v in tx.items():
+        if k in skip_always:
+            continue
+        if k in skip_if_null and v is None:
+            continue
+        result[k] = v
+    return result
 
 
 def _get_transaction_dict(db, transaction_id: int) -> dict:
@@ -59,7 +117,7 @@ def _get_transaction_dict(db, transaction_id: int) -> dict:
         (transaction_id,),
     )
     tx["tags"] = [r["name"] for r in tag_cursor.fetchall()]
-    return tx
+    return _clean_tx(tx)
 
 
 @mcp.tool()
@@ -73,7 +131,11 @@ def add_transaction(
     tags: list[str] | None = None,
     notes: str | None = None,
 ) -> dict:
-    """Add a new income or expense transaction. Auto-updates account balance. If no account is specified, uses the primary account. If no date, uses today."""
+    """Log an income or expense transaction.
+
+    Automatically updates account balance (handles credit cards correctly — expenses increase dues, income/payments decrease dues).
+    Uses primary account if none specified. Uses today's date if none given.
+    """
     logger.info(f"[TOOL] add_transaction called: amount={amount}, type='{type}', desc='{description}', account_id={account_id}")
     if type not in ("income", "expense"):
         logger.warning(f"[TOOL] add_transaction invalid type: {type}")
@@ -87,7 +149,7 @@ def add_transaction(
                 row = cursor.fetchone()
                 if not row:
                     logger.warning("[TOOL] add_transaction: no primary account found")
-                    return {"error": "No account specified and no primary account found"}
+                    return {"error": "No account specified and no primary account found. Create an account first or specify account_id."}
                 account_id = row["id"]
 
             tx_date = date if date else date_today_mod.today().isoformat()
@@ -101,18 +163,18 @@ def add_transaction(
             )
             tx_id = cursor.lastrowid
 
-            # Update account balance
+            # Update account balance (CC-aware)
             if type == "income":
-                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, account_id))
+                _adjust_balance_for_income(db, account_id, amount)
             else:
-                db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, account_id))
+                _adjust_balance_for_expense(db, account_id, amount)
 
             if tags:
                 _handle_tags(db, tx_id, tags)
 
             db.commit()
             result = _get_transaction_dict(db, tx_id)
-            logger.info(f"[TOOL] add_transaction SUCCESS: created tx id={tx_id}, amount={amount}, new_balance updated")
+            logger.info(f"[TOOL] add_transaction SUCCESS: created tx id={tx_id}, amount={amount}")
             return result
 
     except Exception as e:
@@ -127,12 +189,16 @@ def list_transactions(
     category_id: int | None = None,
     account_id: int | None = None,
     type: str | None = None,
-    limit: int = 20,
+    limit: int = 10,
     offset: int = 0,
     search: str | None = None,
     tag: str | None = None,
 ) -> dict:
-    """List transactions with optional filtering by date range, category, account, type, keyword search, and tag. Supports pagination."""
+    """List transactions with optional filters. Returns paginated results (default 10 per page).
+
+    Use offset for pagination (e.g. offset=10 for page 2). Response includes total_count and has_more to support 'show more' flows.
+    Filters: date_from/date_to (YYYY-MM-DD), category_id, account_id, type (income/expense/transfer), search (keyword), tag.
+    """
     try:
         with get_db() as db:
             query = """
@@ -190,9 +256,15 @@ def list_transactions(
                     (tx["id"],),
                 )
                 tx["tags"] = [tr["name"] for tr in tag_cursor.fetchall()]
-                transactions.append(tx)
+                transactions.append(_clean_tx(tx))
 
-            return {"total_count": total_count, "transactions": transactions}
+            return {
+                "total_count": total_count,
+                "showing": len(transactions),
+                "offset": offset,
+                "has_more": (offset + limit) < total_count,
+                "transactions": transactions,
+            }
     except Exception as e:
         return {"error": str(e)}
 
@@ -222,7 +294,7 @@ def update_transaction(
     notes: str | None = None,
     tags: list[str] | None = None,
 ) -> dict:
-    """Update fields of an existing transaction. If amount, type, or account changes, account balances are recalculated."""
+    """Update fields of an existing transaction. Automatically recalculates account balances if amount, type, or account changes."""
     try:
         with get_db() as db:
             cursor = db.execute("SELECT * FROM transactions WHERE id = ?", (transaction_id,))
@@ -237,21 +309,14 @@ def update_transaction(
 
             # Recalculate balances if financial fields changed
             if amount is not None or type is not None or account_id is not None:
-                # Reverse old effect
-                if old_tx["type"] == "income":
-                    db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (old_tx["amount"], old_tx["account_id"]))
-                elif old_tx["type"] == "expense":
-                    db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (old_tx["amount"], old_tx["account_id"]))
-                elif old_tx["type"] == "transfer":
-                    db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (old_tx["amount"], old_tx["account_id"]))
-                    if old_tx["to_account_id"]:
-                        db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (old_tx["amount"], old_tx["to_account_id"]))
+                # Reverse old effect (CC-aware)
+                _reverse_balance_effect(db, old_tx)
 
-                # Apply new effect
+                # Apply new effect (CC-aware)
                 if new_type == "income":
-                    db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (new_amount, new_account_id))
+                    _adjust_balance_for_income(db, new_account_id, new_amount)
                 elif new_type == "expense":
-                    db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (new_amount, new_account_id))
+                    _adjust_balance_for_expense(db, new_account_id, new_amount)
                 elif new_type == "transfer":
                     db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (new_amount, new_account_id))
                     if old_tx["to_account_id"]:
@@ -283,7 +348,7 @@ def update_transaction(
 
 @mcp.tool()
 def delete_transaction(transaction_id: int) -> dict:
-    """Delete a transaction and reverse its balance effects on the associated account."""
+    """Delete a transaction and reverse its balance effect on the associated account."""
     try:
         with get_db() as db:
             cursor = db.execute("SELECT * FROM transactions WHERE id = ?", (transaction_id,))
@@ -292,15 +357,8 @@ def delete_transaction(transaction_id: int) -> dict:
                 return {"error": f"Transaction {transaction_id} not found"}
             tx = dict(tx)
 
-            # Reverse balance effect
-            if tx["type"] == "income":
-                db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["account_id"]))
-            elif tx["type"] == "expense":
-                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
-            elif tx["type"] == "transfer":
-                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
-                if tx["to_account_id"]:
-                    db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["to_account_id"]))
+            # Reverse balance effect (CC-aware)
+            _reverse_balance_effect(db, tx)
 
             db.execute("DELETE FROM transaction_tags WHERE transaction_id = ?", (transaction_id,))
             db.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
@@ -319,7 +377,13 @@ def transfer(
     description: str = "Transfer",
     date: str | None = None,
 ) -> dict:
-    """Create a transfer transaction between two accounts. Subtracts from source, adds to destination."""
+    """Transfer money between two accounts.
+
+    Handles credit cards correctly:
+    - Transfer FROM a CC (e.g. cash advance): CC dues increase
+    - Transfer TO a CC (e.g. paying bill): CC dues decrease
+    - Transfer between bank accounts: source decreases, destination increases
+    """
     try:
         with get_db() as db:
             tx_date = date if date else date_today_mod.today().isoformat()
@@ -333,8 +397,17 @@ def transfer(
             )
             tx_id = cursor.lastrowid
 
-            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, from_account_id))
-            db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, to_account_id))
+            # Debit source (CC: dues go up; bank: balance goes down)
+            if _is_credit_card(db, from_account_id):
+                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, from_account_id))
+            else:
+                db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, from_account_id))
+
+            # Credit destination (CC: dues go down; bank: balance goes up)
+            if _is_credit_card(db, to_account_id):
+                db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, to_account_id))
+            else:
+                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, to_account_id))
 
             db.commit()
             return _get_transaction_dict(db, tx_id)
