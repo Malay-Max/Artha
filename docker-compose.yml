@@ -3,6 +3,8 @@ version: '3.8'
 services:
   artha:
     build: .
+    container_name: artha
+    restart: unless-stopped
     volumes:
       - ./data:/data
     environment:
@@ -11,7 +13,14 @@ services:
       - ARTHA_AUTH_TOKEN=${ARTHA_AUTH_TOKEN:-change-me-to-a-secure-random-token}
     ports:
       - "127.0.0.1:8000:8000"
+    networks:
+      - openclaw-net
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+networks:
+  openclaw-net:
+    name: openclaw-net
+    external: true

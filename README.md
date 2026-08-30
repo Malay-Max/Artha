@@ -42,15 +42,34 @@ export ARTHA_AUTH_TOKEN=dev-token
 artha
 ```
 
+### Docker Network Setup
+
+To allow OpenClaw and Artha to communicate via container DNS (`http://artha:8000/mcp`):
+
+1. Create a shared Docker network (if not already created):
+   ```bash
+   docker network create openclaw-net
+   ```
+2. Make sure your OpenClaw container is also connected to `openclaw-net`.
+3. Start Artha:
+   ```bash
+   docker-compose up -d
+   ```
+
 ## OpenClaw Integration
 
 Add to your `openclaw.json`:
 ```json
 {
-  "mcpServers": {
+  "mcp": {
     "artha": {
-      "command": "docker",
-      "args": ["run", "-i", "--rm", "artha"]
+      "enabled": true,
+      "transport": "streamable-http",
+      "url": "http://artha:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${ARTHA_API_TOKEN}",
+        "Accept": "application/json, text/event-stream"
+      }
     }
   }
 }
