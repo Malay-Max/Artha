@@ -6,7 +6,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__create_recurring(
+def create_recurring(
     description: str,
     amount: float,
     frequency: str,
@@ -46,7 +46,7 @@ def artha__create_recurring(
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__list_recurring() -> dict:
+def list_recurring() -> dict:
     """Return all recurring payments (active and inactive)."""
     try:
         db = get_db()
@@ -65,7 +65,7 @@ def artha__list_recurring() -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__update_recurring(
+def update_recurring(
     recurring_id: int,
     description: Optional[str] = None,
     amount: Optional[float] = None,
@@ -137,7 +137,7 @@ def artha__update_recurring(
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__delete_recurring(recurring_id: int) -> dict:
+def delete_recurring(recurring_id: int) -> dict:
     """Delete a recurring payment."""
     try:
         db = get_db()
@@ -153,7 +153,7 @@ def artha__delete_recurring(recurring_id: int) -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__get_upcoming_payments(days_ahead: int = 7) -> dict:
+def get_upcoming_payments(days_ahead: int = 7) -> dict:
     """Return all active recurring payments where next_due is within the next N days."""
     try:
         db = get_db()
@@ -184,7 +184,7 @@ def artha__get_upcoming_payments(days_ahead: int = 7) -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__process_recurring() -> dict:
+def process_recurring() -> dict:
     """Process active recurring payments that are due and have auto_log enabled."""
     try:
         db = get_db()

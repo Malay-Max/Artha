@@ -5,7 +5,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__get_summary(month: Optional[int] = None, year: Optional[int] = None) -> dict:
+def get_summary(month: Optional[int] = None, year: Optional[int] = None) -> dict:
     """Get a financial summary for a specific month and year."""
     today = date.today()
     if month is None:
@@ -69,7 +69,7 @@ def artha__get_summary(month: Optional[int] = None, year: Optional[int] = None) 
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_category_breakdown(month: Optional[int] = None, year: Optional[int] = None, type: str = 'expense') -> dict:
+def get_category_breakdown(month: Optional[int] = None, year: Optional[int] = None, type: str = 'expense') -> dict:
     """Get a category breakdown of transactions for a specific month and year."""
     today = date.today()
     if month is None:
@@ -161,7 +161,7 @@ def artha__get_category_breakdown(month: Optional[int] = None, year: Optional[in
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_trends(months: int = 6) -> dict:
+def get_trends(months: int = 6) -> dict:
     """Get month-by-month financial trends for the last N months."""
     try:
         db = get_db()
@@ -222,7 +222,7 @@ def artha__get_trends(months: int = 6) -> dict:
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_top_expenses(month: Optional[int] = None, year: Optional[int] = None, limit: int = 10) -> dict:
+def get_top_expenses(month: Optional[int] = None, year: Optional[int] = None, limit: int = 10) -> dict:
     """Get the top largest expense transactions for a specific month and year."""
     today = date.today()
     if month is None:
@@ -254,7 +254,7 @@ def artha__get_top_expenses(month: Optional[int] = None, year: Optional[int] = N
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_daily_average(month: Optional[int] = None, year: Optional[int] = None) -> dict:
+def get_daily_average(month: Optional[int] = None, year: Optional[int] = None) -> dict:
     """Calculate average daily spend and day-by-day breakdown."""
     today = date.today()
     if month is None:
@@ -330,7 +330,7 @@ def artha__get_daily_average(month: Optional[int] = None, year: Optional[int] = 
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_account_summary(account_id: int, month: Optional[int] = None, year: Optional[int] = None) -> dict:
+def get_account_summary(account_id: int, month: Optional[int] = None, year: Optional[int] = None) -> dict:
     """Get a summary of transactions for a specific account."""
     today = date.today()
     if month is None:

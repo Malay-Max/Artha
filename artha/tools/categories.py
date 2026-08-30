@@ -4,7 +4,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__list_categories(type: Optional[str] = None) -> Dict[str, Any]:
+def list_categories(type: Optional[str] = None) -> Dict[str, Any]:
     """
     List all categories, optionally filtered by type ('income' or 'expense').
     Returns them in a hierarchical structure: parent categories with their children nested.
@@ -44,7 +44,7 @@ def artha__list_categories(type: Optional[str] = None) -> Dict[str, Any]:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__create_category(name: str, type: str, parent_id: Optional[int] = None, icon: Optional[str] = None) -> Dict[str, Any]:
+def create_category(name: str, type: str, parent_id: Optional[int] = None, icon: Optional[str] = None) -> Dict[str, Any]:
     """
     Create a new category.
     Type must be 'income' or 'expense'.
@@ -75,7 +75,7 @@ def artha__create_category(name: str, type: str, parent_id: Optional[int] = None
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__update_category(category_id: int, name: Optional[str] = None, icon: Optional[str] = None) -> Dict[str, Any]:
+def update_category(category_id: int, name: Optional[str] = None, icon: Optional[str] = None) -> Dict[str, Any]:
     """
     Update category name and/or icon.
     """
@@ -100,7 +100,7 @@ def artha__update_category(category_id: int, name: Optional[str] = None, icon: O
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__delete_category(category_id: int) -> Dict[str, Any]:
+def delete_category(category_id: int) -> Dict[str, Any]:
     """
     Delete a category.
     Fails if category has transactions or children.

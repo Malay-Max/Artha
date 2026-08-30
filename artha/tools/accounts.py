@@ -3,7 +3,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__create_account(
+def create_account(
     name: str, 
     type: str, 
     balance: float = 0.0, 
@@ -40,7 +40,7 @@ def artha__create_account(
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__list_accounts() -> dict:
+def list_accounts() -> dict:
     """Return all accounts as a list of dicts, with a total count. Include available_credit for credit cards."""
     try:
         with get_db() as db:
@@ -59,7 +59,7 @@ def artha__list_accounts() -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__get_account(account_id: int) -> dict:
+def get_account(account_id: int) -> dict:
     """Return a single account by ID."""
     try:
         with get_db() as db:
@@ -77,7 +77,7 @@ def artha__get_account(account_id: int) -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__update_account(
+def update_account(
     account_id: int, 
     name: str | None = None, 
     type: str | None = None, 
@@ -131,7 +131,7 @@ def artha__update_account(
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__delete_account(account_id: int) -> dict:
+def delete_account(account_id: int) -> dict:
     """Delete an account. Error if account has transactions."""
     try:
         with get_db() as db:
@@ -149,7 +149,7 @@ def artha__delete_account(account_id: int) -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__get_net_worth() -> dict:
+def get_net_worth() -> dict:
     """Return net worth: sum of all account balances. Also return breakdown by account."""
     try:
         with get_db() as db:

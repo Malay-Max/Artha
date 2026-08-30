@@ -3,7 +3,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__create_person(name: str, phone: Optional[str] = None, notes: Optional[str] = None) -> dict:
+def create_person(name: str, phone: Optional[str] = None, notes: Optional[str] = None) -> dict:
     """Create a new person."""
     try:
         db = get_db()
@@ -21,7 +21,7 @@ def artha__create_person(name: str, phone: Optional[str] = None, notes: Optional
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__list_people() -> dict:
+def list_people() -> dict:
     """Return all people with their net balance (sum of debts.amount)."""
     try:
         db = get_db()

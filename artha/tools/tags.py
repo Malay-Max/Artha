@@ -4,7 +4,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__list_tags() -> Dict[str, Any]:
+def list_tags() -> Dict[str, Any]:
     """
     Return all tags with usage count (how many transactions use each tag).
     Ordered by usage count DESC.
@@ -24,7 +24,7 @@ def artha__list_tags() -> Dict[str, Any]:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__create_tag(name: str) -> Dict[str, Any]:
+def create_tag(name: str) -> Dict[str, Any]:
     """
     Create a new tag (name must be unique, case-insensitive).
     If tag already exists, returns the existing one.
@@ -52,7 +52,7 @@ def artha__create_tag(name: str) -> Dict[str, Any]:
         return {"error": str(e)}
 
 @mcp.tool()
-def artha__delete_tag(tag_id: int) -> Dict[str, Any]:
+def delete_tag(tag_id: int) -> Dict[str, Any]:
     """
     Delete the tag and all its associations in transaction_tags.
     """

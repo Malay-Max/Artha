@@ -5,7 +5,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__set_budget(monthly_limit: float, category_id: Optional[int] = None, month: Optional[int] = None, year: Optional[int] = None) -> dict:
+def set_budget(monthly_limit: float, category_id: Optional[int] = None, month: Optional[int] = None, year: Optional[int] = None) -> dict:
     """Set a budget for a category or overall for a specific month and year."""
     today = date.today()
     if month is None:
@@ -44,7 +44,7 @@ def artha__set_budget(monthly_limit: float, category_id: Optional[int] = None, m
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__get_budget_status(month: Optional[int] = None, year: Optional[int] = None) -> dict:
+def get_budget_status(month: Optional[int] = None, year: Optional[int] = None) -> dict:
     """Get the status of all budgets for a specific month and year."""
     today = date.today()
     if month is None:
@@ -129,7 +129,7 @@ def artha__get_budget_status(month: Optional[int] = None, year: Optional[int] = 
         return {"status": "error", "message": str(e)}
 
 @mcp.tool()
-def artha__delete_budget(budget_id: int) -> dict:
+def delete_budget(budget_id: int) -> dict:
     """Delete a budget by ID."""
     try:
         db = get_db()

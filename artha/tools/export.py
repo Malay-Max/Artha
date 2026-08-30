@@ -6,7 +6,7 @@ from artha.server import mcp
 from artha.db import get_db
 
 @mcp.tool()
-def artha__export_transactions(date_from: Optional[str] = None, date_to: Optional[str] = None, format: str = 'csv') -> dict:
+def export_transactions(date_from: Optional[str] = None, date_to: Optional[str] = None, format: str = 'csv') -> dict:
     """
     Export transactions in CSV or JSON format.
     Filter by date range (optional).

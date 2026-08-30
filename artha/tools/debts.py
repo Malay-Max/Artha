@@ -5,7 +5,7 @@ from artha.db import get_db
 
 
 @mcp.tool()
-def artha__split_bill(
+def split_bill(
     total_amount: float,
     description: str,
     paid_by: str = "me",
@@ -107,7 +107,7 @@ def artha__split_bill(
 
 
 @mcp.tool()
-def artha__list_debts() -> dict:
+def list_debts() -> dict:
     """Return net balance with each person. Positive net_amount = they owe you, negative = you owe them."""
     try:
         db = get_db()
@@ -138,7 +138,7 @@ def artha__list_debts() -> dict:
 
 
 @mcp.tool()
-def artha__get_debt_with(person_id: int) -> dict:
+def get_debt_with(person_id: int) -> dict:
     """Return detailed debt history with one person, including net balance."""
     try:
         db = get_db()
@@ -175,7 +175,7 @@ def artha__get_debt_with(person_id: int) -> dict:
 
 
 @mcp.tool()
-def artha__settle_debt(
+def settle_debt(
     person_id: int,
     amount: float,
     method: str = "cash",

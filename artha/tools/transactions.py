@@ -60,7 +60,7 @@ def _get_transaction_dict(db, transaction_id: int) -> dict:
 
 
 @mcp.tool()
-def artha__add_transaction(
+def add_transaction(
     amount: float,
     description: str,
     type: str = "expense",
@@ -112,7 +112,7 @@ def artha__add_transaction(
 
 
 @mcp.tool()
-def artha__list_transactions(
+def list_transactions(
     date_from: str | None = None,
     date_to: str | None = None,
     category_id: int | None = None,
@@ -189,7 +189,7 @@ def artha__list_transactions(
 
 
 @mcp.tool()
-def artha__get_transaction(transaction_id: int) -> dict:
+def get_transaction(transaction_id: int) -> dict:
     """Return a single transaction by ID, including account name, category name, and tags."""
     try:
         with get_db() as db:
@@ -202,7 +202,7 @@ def artha__get_transaction(transaction_id: int) -> dict:
 
 
 @mcp.tool()
-def artha__update_transaction(
+def update_transaction(
     transaction_id: int,
     amount: float | None = None,
     description: str | None = None,
@@ -273,7 +273,7 @@ def artha__update_transaction(
 
 
 @mcp.tool()
-def artha__delete_transaction(transaction_id: int) -> dict:
+def delete_transaction(transaction_id: int) -> dict:
     """Delete a transaction and reverse its balance effects on the associated account."""
     try:
         with get_db() as db:
@@ -303,7 +303,7 @@ def artha__delete_transaction(transaction_id: int) -> dict:
 
 
 @mcp.tool()
-def artha__transfer(
+def transfer(
     from_account_id: int,
     to_account_id: int,
     amount: float,
