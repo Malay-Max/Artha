@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from artha.server import mcp
+from artha.app import mcp
 from artha.db import get_db
 
 logger = logging.getLogger("artha.tools.accounts")

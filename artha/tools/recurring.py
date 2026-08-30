@@ -2,7 +2,7 @@ from typing import Optional
 from datetime import date as datetime_date
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from artha.server import mcp
+from artha.app import mcp
 from artha.db import get_db
 
 @mcp.tool()

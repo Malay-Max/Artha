@@ -5,10 +5,10 @@ import os
 import sys
 import time
 
-from fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from artha.app import mcp
 from artha.db import init_db
 
 # Configure detailed stdout logging for Docker logs
@@ -20,10 +20,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("artha")
 
-# Create FastMCP app
-mcp = FastMCP(name="artha")
-
-# Import all tool modules so tools register automatically
+# Import all tool modules so tools register onto the shared mcp instance
 import artha.tools.accounts
 import artha.tools.budgets
 import artha.tools.categories

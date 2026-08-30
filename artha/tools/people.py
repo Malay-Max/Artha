@@ -1,5 +1,5 @@
 from typing import Optional
-from artha.server import mcp
+from artha.app import mcp
 from artha.db import get_db
 
 @mcp.tool()

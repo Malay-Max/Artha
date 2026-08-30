@@ -1,6 +1,6 @@
 from typing import Optional, Dict
 from datetime import date as date_mod
-from artha.server import mcp
+from artha.app import mcp
 from artha.db import get_db
 
 
