@@ -84,18 +84,20 @@ function initPeriodSelector() {
   if (monthSelect) monthSelect.addEventListener('change', onPeriodChange);
   if (yearSelect) yearSelect.addEventListener('change', onPeriodChange);
 
-  // Refresh button
+  // Refresh button: spin only the inner icon, guaranteed timeout
   const btnRefresh = document.getElementById('btn-refresh');
   if (btnRefresh) {
     btnRefresh.addEventListener('click', async () => {
-      btnRefresh.classList.add('animate-spin');
+      const icon = btnRefresh.querySelector('svg') || btnRefresh.querySelector('i');
+      if (icon) icon.classList.add('rotating');
       try {
         await loadDashboardData();
       } catch (err) {
         console.error('Refresh error:', err);
       } finally {
         setTimeout(() => {
-          btnRefresh.classList.remove('animate-spin');
+          const curIcon = btnRefresh.querySelector('svg') || btnRefresh.querySelector('i');
+          if (curIcon) curIcon.classList.remove('rotating');
         }, 500);
       }
     });
@@ -166,62 +168,52 @@ function formatINR(val) {
 
 async function loadDashboardData() {
   try {
-    const data = await apiFetch(`/api/overview?month=${currentMonth}&year=${currentYear}`);
+    const [overviewData, accountsData, categoriesData] = await Promise.all([
+      apiFetch(`/api/overview?month=${currentMonth}&year=${currentYear}`),
+      apiFetch('/api/accounts'),
+      apiFetch('/api/categories?type=expense'),
+    ]);
 
-    renderOverview(data);
-    loadAccountsCache();
-    loadCategoriesCache();
+    accountsCache = accountsData.accounts || [];
+    categoriesCache = categoriesData.categories || [];
 
-    if (currentTab === 'analytics') loadAnalyticsTab();
-    if (currentTab === 'accounts') loadAccountsTab();
-    if (currentTab === 'transactions') loadTransactionsTab();
-    if (currentTab === 'budgets') loadBudgetsTab();
-    if (currentTab === 'debts') loadDebtsTab();
+    updateFilterDropdowns();
+    renderOverview(overviewData);
+
+    if (currentTab === 'analytics') await loadAnalyticsTab();
+    if (currentTab === 'accounts') await loadAccountsTab();
+    if (currentTab === 'transactions') await loadTransactionsTab();
+    if (currentTab === 'budgets') await loadBudgetsTab();
+    if (currentTab === 'debts') await loadDebtsTab();
   } catch (err) {
-    console.error('Failed to load overview data:', err);
+    console.error('Failed to load dashboard data:', err);
   }
 }
 
-async function loadAccountsCache() {
-  try {
-    const data = await apiFetch('/api/accounts');
-    accountsCache = data.accounts || [];
-
-    const sel = document.getElementById('tx-filter-account');
-    if (sel) {
-      const curVal = sel.value;
-      sel.innerHTML = '<option value="">All Accounts</option>';
-      accountsCache.forEach((acc) => {
-        sel.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
-      });
-      sel.value = curVal;
-    }
-  } catch (err) {
-    console.error('Accounts cache error:', err);
+function updateFilterDropdowns() {
+  const accSel = document.getElementById('tx-filter-account');
+  if (accSel) {
+    const curVal = accSel.value;
+    accSel.innerHTML = '<option value="">All Accounts</option>';
+    accountsCache.forEach((acc) => {
+      accSel.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
+    });
+    accSel.value = curVal;
   }
-}
 
-async function loadCategoriesCache() {
-  try {
-    const data = await apiFetch('/api/categories?type=expense');
-    categoriesCache = data.categories || [];
-
-    const sel = document.getElementById('tx-filter-category');
-    if (sel) {
-      const curVal = sel.value;
-      sel.innerHTML = '<option value="">All Categories</option>';
-      categoriesCache.forEach((cat) => {
-        sel.innerHTML += `<option value="${cat.id}">${cat.icon ? cat.icon + ' ' : ''}${cat.name}</option>`;
-        if (cat.children) {
-          cat.children.forEach((sub) => {
-            sel.innerHTML += `<option value="${sub.id}">— ${sub.name}</option>`;
-          });
-        }
-      });
-      sel.value = curVal;
-    }
-  } catch (err) {
-    console.error('Categories cache error:', err);
+  const catSel = document.getElementById('tx-filter-category');
+  if (catSel) {
+    const curVal = catSel.value;
+    catSel.innerHTML = '<option value="">All Categories</option>';
+    categoriesCache.forEach((cat) => {
+      catSel.innerHTML += `<option value="${cat.id}">${cat.icon ? cat.icon + ' ' : ''}${cat.name}</option>`;
+      if (cat.children) {
+        cat.children.forEach((sub) => {
+          catSel.innerHTML += `<option value="${sub.id}">— ${sub.name}</option>`;
+        });
+      }
+    });
+    catSel.value = curVal;
   }
 }
 

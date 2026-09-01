@@ -25,6 +25,22 @@ html, body {
   animation: fadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Rotating Icon Animation for Refresh */
+@keyframes arthaRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rotating {
+  animation: arthaRotate 0.6s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
+  transform-origin: center center !important;
+  display: inline-block !important;
+}
+
 /* Card Styling */
 .card {
   background-color: #ffffff;
