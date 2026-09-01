@@ -16,6 +16,21 @@ let dailyChart = null;
 let accountsCache = [];
 let categoriesCache = [];
 
+// Helper for cache-busted fetch
+async function apiFetch(url) {
+  const sep = url.includes('?') ? '&' : '?';
+  const noCacheUrl = `${url}${sep}_t=${Date.now()}`;
+  const res = await fetch(noCacheUrl, {
+    cache: 'no-store',
+    headers: {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    },
+  });
+  return await res.json();
+}
+
 // ==================== INITIALIZATION ====================
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
@@ -23,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initModals();
   initTxFilters();
+  initAutoSync();
 
   // Initial load
   loadDashboardData();
@@ -62,9 +78,39 @@ function initPeriodSelector() {
   monthSelect.addEventListener('change', onPeriodChange);
   yearSelect.addEventListener('change', onPeriodChange);
 
-  document.getElementById('btn-refresh').addEventListener('click', () => {
+  // Refresh button with spinning indicator
+  const btnRefresh = document.getElementById('btn-refresh');
+  btnRefresh.addEventListener('click', async () => {
+    const icon = btnRefresh.querySelector('i') || btnRefresh.querySelector('svg');
+    if (icon) icon.classList.add('animate-spin');
+    try {
+      await loadDashboardData();
+    } finally {
+      setTimeout(() => {
+        if (icon) icon.classList.remove('animate-spin');
+      }, 400);
+    }
+  });
+}
+
+function initAutoSync() {
+  // Auto-sync whenever user returns to browser tab from Telegram
+  window.addEventListener('focus', () => {
     loadDashboardData();
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      loadDashboardData();
+    }
+  });
+
+  // Background sync every 15 seconds
+  setInterval(() => {
+    if (!document.hidden) {
+      loadDashboardData();
+    }
+  }, 15000);
 }
 
 function initNavigation() {
@@ -111,8 +157,7 @@ function formatINR(val) {
 
 async function loadDashboardData() {
   try {
-    const res = await fetch(`/api/overview?month=${currentMonth}&year=${currentYear}`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/overview?month=${currentMonth}&year=${currentYear}`);
 
     renderOverview(data);
     loadAccountsCache();
@@ -130,15 +175,18 @@ async function loadDashboardData() {
 
 async function loadAccountsCache() {
   try {
-    const res = await fetch('/api/accounts');
-    const data = await res.json();
+    const data = await apiFetch('/api/accounts');
     accountsCache = data.accounts || [];
 
     const sel = document.getElementById('tx-filter-account');
-    sel.innerHTML = '<option value="">All Accounts</option>';
-    accountsCache.forEach((acc) => {
-      sel.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
-    });
+    if (sel) {
+      const curVal = sel.value;
+      sel.innerHTML = '<option value="">All Accounts</option>';
+      accountsCache.forEach((acc) => {
+        sel.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
+      });
+      sel.value = curVal;
+    }
   } catch (err) {
     console.error('Accounts cache error:', err);
   }
@@ -146,20 +194,23 @@ async function loadAccountsCache() {
 
 async function loadCategoriesCache() {
   try {
-    const res = await fetch('/api/categories?type=expense');
-    const data = await res.json();
+    const data = await apiFetch('/api/categories?type=expense');
     categoriesCache = data.categories || [];
 
     const sel = document.getElementById('tx-filter-category');
-    sel.innerHTML = '<option value="">All Categories</option>';
-    categoriesCache.forEach((cat) => {
-      sel.innerHTML += `<option value="${cat.id}">${cat.icon ? cat.icon + ' ' : ''}${cat.name}</option>`;
-      if (cat.children) {
-        cat.children.forEach((sub) => {
-          sel.innerHTML += `<option value="${sub.id}">— ${sub.name}</option>`;
-        });
-      }
-    });
+    if (sel) {
+      const curVal = sel.value;
+      sel.innerHTML = '<option value="">All Categories</option>';
+      categoriesCache.forEach((cat) => {
+        sel.innerHTML += `<option value="${cat.id}">${cat.icon ? cat.icon + ' ' : ''}${cat.name}</option>`;
+        if (cat.children) {
+          cat.children.forEach((sub) => {
+            sel.innerHTML += `<option value="${sub.id}">— ${sub.name}</option>`;
+          });
+        }
+      });
+      sel.value = curVal;
+    }
   } catch (err) {
     console.error('Categories cache error:', err);
   }
@@ -281,8 +332,7 @@ function renderCategoryDonut(categories) {
 
 async function fetchTrendsAndRender() {
   try {
-    const res = await fetch('/api/analytics?months=6');
-    const data = await res.json();
+    const data = await apiFetch('/api/analytics?months=6');
     const trends = (data.trends || []).slice().reverse();
 
     const ctx = document.getElementById('chart-trends').getContext('2d');
@@ -429,8 +479,7 @@ function renderRecentTransactions(txs) {
 
 async function loadAnalyticsTab() {
   try {
-    const res = await fetch(`/api/analytics?month=${currentMonth}&year=${currentYear}`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/analytics?month=${currentMonth}&year=${currentYear}`);
 
     // 1. Daily Spends Chart
     const dailyAvg = data.daily_average || {};
@@ -561,8 +610,7 @@ function renderDailySpendChart(dayData) {
 
 async function loadAccountsTab() {
   try {
-    const res = await fetch('/api/accounts');
-    const data = await res.json();
+    const data = await apiFetch('/api/accounts');
     const accounts = data.accounts || [];
 
     const assetGrid = document.getElementById('accounts-asset-grid');
@@ -656,8 +704,7 @@ async function openLedgerModal(accountId, accountName) {
   modal.classList.add('flex');
 
   try {
-    const res = await fetch(`/api/accounts/${accountId}/ledger?limit=100`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/accounts/${accountId}/ledger?limit=100`);
     const ledger = data.ledger || [];
 
     document.getElementById('modal-ledger-count').textContent = `${ledger.length} transactions`;
@@ -772,8 +819,7 @@ async function loadTransactionsTab() {
   if (type) params.append('type', type);
 
   try {
-    const res = await fetch(`/api/transactions?${params.toString()}`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/transactions?${params.toString()}`);
     const txs = data.transactions || [];
     const total = data.total_count || 0;
 
@@ -842,8 +888,7 @@ async function loadTransactionsTab() {
 
 async function loadBudgetsTab() {
   try {
-    const res = await fetch(`/api/budgets?month=${currentMonth}&year=${currentYear}`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/budgets?month=${currentMonth}&year=${currentYear}`);
     const budgets = data.budgets || [];
 
     const container = document.getElementById('budgets-grid');
@@ -903,8 +948,7 @@ async function loadBudgetsTab() {
 
 async function loadDebtsTab() {
   try {
-    const res = await fetch('/api/debts');
-    const data = await res.json();
+    const data = await apiFetch('/api/debts');
 
     document.getElementById('debt-total-owed').textContent = formatINR(data.total_owed_to_you || 0);
     document.getElementById('debt-total-owe').textContent = formatINR(data.total_you_owe || 0);
@@ -959,8 +1003,7 @@ async function openDebtModal(personId, personName) {
   modal.classList.add('flex');
 
   try {
-    const res = await fetch(`/api/debts/${personId}`);
-    const data = await res.json();
+    const data = await apiFetch(`/api/debts/${personId}`);
     const history = data.history || [];
 
     document.getElementById('modal-debt-subtitle').textContent = `Net Balance: ${formatINR(data.net_balance)}`;

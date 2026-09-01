@@ -24,6 +24,17 @@ from artha.tools.transactions import list_transactions
 
 STATIC_DIR = pathlib.Path(__file__).parent / "static"
 
+NO_CACHE_HEADERS = {
+    "Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
+def _api_json(data: dict, status_code: int = 200) -> JSONResponse:
+    """Return JSON response with strict no-cache headers."""
+    return JSONResponse(data, status_code=status_code, headers=NO_CACHE_HEADERS)
+
 
 def register_web_routes(mcp: FastMCP):
     """Register all web dashboard and REST API routes on the FastMCP app."""
@@ -35,21 +46,21 @@ def register_web_routes(mcp: FastMCP):
         html_file = STATIC_DIR / "index.html"
         if html_file.exists():
             content = html_file.read_text(encoding="utf-8")
-            return HTMLResponse(content)
+            return HTMLResponse(content, headers=NO_CACHE_HEADERS)
         return HTMLResponse("<h1>Artha Dashboard</h1><p>Static files not found.</p>", status_code=404)
 
     @mcp.custom_route("/static/app.js", methods=["GET"])
     async def static_js(request: Request):
         js_file = STATIC_DIR / "app.js"
         if js_file.exists():
-            return Response(js_file.read_text(encoding="utf-8"), media_type="application/javascript")
+            return Response(js_file.read_text(encoding="utf-8"), media_type="application/javascript", headers=NO_CACHE_HEADERS)
         return Response("// app.js not found", status_code=404)
 
     @mcp.custom_route("/static/style.css", methods=["GET"])
     async def static_css(request: Request):
         css_file = STATIC_DIR / "style.css"
         if css_file.exists():
-            return Response(css_file.read_text(encoding="utf-8"), media_type="text/css")
+            return Response(css_file.read_text(encoding="utf-8"), media_type="text/css", headers=NO_CACHE_HEADERS)
         return Response("/* style.css not found */", status_code=404)
 
     # ── REST API Endpoints ──────────────────────────────────────────────
@@ -64,10 +75,10 @@ def register_web_routes(mcp: FastMCP):
         nw = get_net_worth()
         summary = get_summary(month=month, year=year)
         budget_status = get_budget_status(month=month, year=year)
-        recent_txs = list_transactions(limit=8)
+        recent_txs = list_transactions(limit=10)
         categories = get_category_breakdown(month=month, year=year, type="expense")
 
-        return JSONResponse({
+        return _api_json({
             "status": "success",
             "period": {"month": month, "year": year},
             "net_worth": nw,
@@ -82,7 +93,7 @@ def register_web_routes(mcp: FastMCP):
         """List all accounts with asset/liability breakdown and available credit."""
         acc_data = list_accounts()
         nw = get_net_worth()
-        return JSONResponse({
+        return _api_json({
             "status": "success",
             "accounts": acc_data.get("accounts", []),
             "net_worth": nw,
@@ -94,7 +105,7 @@ def register_web_routes(mcp: FastMCP):
         account_id = request.path_params.get("account_id")
         limit = int(request.query_params.get("limit", 100))
         ledger = get_account_ledger(account_id=account_id, limit=limit)
-        return JSONResponse(ledger)
+        return _api_json(ledger)
 
     @mcp.custom_route("/api/transactions", methods=["GET"])
     async def api_transactions(request: Request):
@@ -120,7 +131,7 @@ def register_web_routes(mcp: FastMCP):
             limit=limit,
             offset=offset,
         )
-        return JSONResponse(result)
+        return _api_json(result)
 
     @mcp.custom_route("/api/analytics", methods=["GET"])
     async def api_analytics(request: Request):
@@ -135,7 +146,7 @@ def register_web_routes(mcp: FastMCP):
         daily_avg = get_daily_average(month=month, year=year)
         top_expenses = get_top_expenses(month=month, year=year, limit=8)
 
-        return JSONResponse({
+        return _api_json({
             "status": "success",
             "period": {"month": month, "year": year},
             "category_breakdown": breakdown.get("breakdown", []),
@@ -151,24 +162,24 @@ def register_web_routes(mcp: FastMCP):
         month = int(request.query_params.get("month", today.month))
         year = int(request.query_params.get("year", today.year))
         data = get_budget_status(month=month, year=year)
-        return JSONResponse(data)
+        return _api_json(data)
 
     @mcp.custom_route("/api/debts", methods=["GET"])
     async def api_debts(request: Request):
         """Debts and social splits endpoint."""
         debts = list_debts()
-        return JSONResponse(debts)
+        return _api_json(debts)
 
     @mcp.custom_route("/api/debts/{person_id:int}", methods=["GET"])
     async def api_person_debts(request: Request):
         """Detailed history with a specific person."""
         person_id = request.path_params.get("person_id")
         history = get_debt_with(person_id=person_id)
-        return JSONResponse(history)
+        return _api_json(history)
 
     @mcp.custom_route("/api/categories", methods=["GET"])
     async def api_categories(request: Request):
         """Hierarchical category tree."""
         cat_type = request.query_params.get("type")
         cats = list_categories(type=cat_type)
-        return JSONResponse(cats)
+        return _api_json(cats)
