@@ -134,7 +134,6 @@ async function loadAccountsCache() {
     const data = await res.json();
     accountsCache = data.accounts || [];
 
-    // Populate filter select
     const sel = document.getElementById('tx-filter-account');
     sel.innerHTML = '<option value="">All Accounts</option>';
     accountsCache.forEach((acc) => {
@@ -210,16 +209,16 @@ function renderOverview(data) {
     document.getElementById('kpi-daily-burn-val').textContent = 'No budget set';
   }
 
-  // 2. Render Donut Chart
+  // 2. Donut Chart
   renderCategoryDonut(data.top_categories || []);
 
-  // 3. Render 6-Month Trends Chart
+  // 3. Trends Chart
   fetchTrendsAndRender();
 
-  // 4. Render Quick Accounts
+  // 4. Quick Accounts
   renderQuickAccounts(nw.assets || [], nw.liabilities || []);
 
-  // 5. Render Recent Transactions
+  // 5. Recent Transactions
   renderRecentTransactions(recentTxs);
 
   lucide.createIcons();
@@ -261,12 +260,12 @@ function renderCategoryDonut(categories) {
       maintainAspectRatio: false,
       plugins: {
         legend: {
-          position: 'right',
+          position: window.innerWidth < 640 ? 'bottom' : 'right',
           labels: {
-            boxWidth: 12,
+            boxWidth: 10,
             font: { family: '"Plus Jakarta Sans"', size: 11, weight: '500' },
             color: document.documentElement.classList.contains('dark') ? '#cbd5e1' : '#475569',
-            padding: 10,
+            padding: 8,
           },
         },
         tooltip: {
@@ -340,7 +339,7 @@ async function fetchTrendsAndRender() {
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: textColor, font: { family: '"Plus Jakarta Sans"', size: 11 } },
+            ticks: { color: textColor, font: { family: '"Plus Jakarta Sans"', size: 10 } },
           },
           y: {
             grid: { color: gridColor },
@@ -376,13 +375,13 @@ function renderQuickAccounts(assets, liabilities) {
 
     container.innerHTML += `
       <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border">
-        <div class="flex items-center gap-2.5">
-          <div class="w-7 h-7 rounded-lg ${isCC ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'} flex items-center justify-center">
+        <div class="flex items-center gap-2.5 min-w-0 pr-2">
+          <div class="w-7 h-7 rounded-lg ${isCC ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'} flex items-center justify-center flex-shrink-0">
             <i data-lucide="${isCC ? 'credit-card' : 'landmark'}" class="w-3.5 h-3.5"></i>
           </div>
-          <span class="text-xs font-semibold tracking-tight text-slate-700 dark:text-slate-200">${acc.name}</span>
+          <span class="text-xs font-semibold tracking-tight text-slate-700 dark:text-slate-200 truncate">${acc.name}</span>
         </div>
-        <span class="text-xs font-mono font-bold ${balanceColor}">${balanceText}</span>
+        <span class="text-xs font-mono font-bold ${balanceColor} flex-shrink-0">${balanceText}</span>
       </div>
     `;
   });
@@ -404,23 +403,23 @@ function renderRecentTransactions(txs) {
     const amountColor = isExpense ? 'text-rose-500' : isIncome ? 'text-emerald-500' : 'text-blue-500';
 
     container.innerHTML += `
-      <div class="flex items-center justify-between py-2.5">
-        <div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg ${isExpense ? 'bg-rose-500/10 text-rose-500' : isIncome ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'} flex items-center justify-center flex-shrink-0">
-            <i data-lucide="${isExpense ? 'arrow-down-right' : isIncome ? 'arrow-up-right' : 'arrow-left-right'}" class="w-4 h-4"></i>
+      <div class="flex items-center justify-between py-2.5 gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg ${isExpense ? 'bg-rose-500/10 text-rose-500' : isIncome ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'} flex items-center justify-center flex-shrink-0">
+            <i data-lucide="${isExpense ? 'arrow-down-right' : isIncome ? 'arrow-up-right' : 'arrow-left-right'}" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
           </div>
-          <div>
-            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">${tx.description}</div>
-            <div class="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${tx.description}</div>
+            <div class="text-[10px] sm:text-[11px] text-slate-400 flex flex-wrap items-center gap-1 mt-0.5">
               <span>${tx.date}</span>
               <span>•</span>
-              <span>${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</span>
+              <span class="truncate">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</span>
               <span>•</span>
-              <span class="text-slate-500">${tx.account_name || ''}</span>
+              <span class="text-slate-500 truncate">${tx.account_name || ''}</span>
             </div>
           </div>
         </div>
-        <div class="font-mono text-xs font-bold ${amountColor}">${amountPrefix}${formatINR(tx.amount)}</div>
+        <div class="font-mono text-xs font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(tx.amount)}</div>
       </div>
     `;
   });
@@ -450,15 +449,15 @@ async function loadAnalyticsTab() {
     } else {
       topExpenses.forEach((item, idx) => {
         topContainer.innerHTML += `
-          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border text-xs">
-            <div class="flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center text-[10px]">${idx + 1}</span>
-              <div>
-                <span class="font-semibold text-slate-800 dark:text-slate-200">${item.description}</span>
+          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border text-xs gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center text-[10px] flex-shrink-0">${idx + 1}</span>
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-800 dark:text-slate-200 block truncate">${item.description}</span>
                 <span class="text-[10px] text-slate-400 block">${item.date} • ${item.category_name || 'General'}</span>
               </div>
             </div>
-            <span class="font-mono font-bold text-rose-500">${formatINR(item.amount)}</span>
+            <span class="font-mono font-bold text-rose-500 flex-shrink-0">${formatINR(item.amount)}</span>
           </div>
         `;
       });
@@ -477,8 +476,8 @@ async function loadAnalyticsTab() {
           cat.subcategories.forEach((sub) => {
             subItems += `
               <div class="flex items-center justify-between text-xs py-1 border-t border-slate-100 dark:border-dark-border/50 text-slate-600 dark:text-slate-400">
-                <span>${sub.name}</span>
-                <span class="font-mono">${formatINR(sub.amount)} (${sub.percentage.toFixed(0)}%)</span>
+                <span class="truncate pr-2">${sub.name}</span>
+                <span class="font-mono flex-shrink-0">${formatINR(sub.amount)} (${sub.percentage.toFixed(0)}%)</span>
               </div>
             `;
           });
@@ -487,8 +486,8 @@ async function loadAnalyticsTab() {
         catContainer.innerHTML += `
           <div class="p-4 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border space-y-2">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${cat.name}</span>
-              <span class="font-mono font-bold text-sm text-rose-500">${formatINR(cat.amount)}</span>
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate pr-2">${cat.name}</span>
+              <span class="font-mono font-bold text-sm text-rose-500 flex-shrink-0">${formatINR(cat.amount)}</span>
             </div>
             <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
               <div class="bg-brand-500 h-full rounded-full" style="width: ${Math.min(cat.percentage, 100)}%"></div>
@@ -510,7 +509,7 @@ function renderDailySpendChart(dayData) {
   const ctx = document.getElementById('chart-daily-spend').getContext('2d');
   if (dailyChart) dailyChart.destroy();
 
-  const labels = Object.keys(dayData).map((d) => d.split('-')[2]); // Just day numbers
+  const labels = Object.keys(dayData).map((d) => d.split('-')[2]);
   const values = Object.values(dayData);
 
   const isDark = document.documentElement.classList.contains('dark');
@@ -582,29 +581,29 @@ async function loadAccountsTab() {
         const usedPercent = limit > 0 ? Math.min(Math.round((dues / limit) * 100), 100) : 0;
 
         ccGrid.innerHTML += `
-          <div onclick="openLedgerModal(${acc.id}, '${acc.name}')" class="card p-5 cursor-pointer hover:border-brand-500/50 transition group space-y-3">
+          <div onclick="openLedgerModal(${acc.id}, '${acc.name}')" class="card p-4 sm:p-5 cursor-pointer hover:border-brand-500/50 transition group space-y-3">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">
-                  <i data-lucide="credit-card" class="w-5 h-5"></i>
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="credit-card" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                 </div>
-                <div>
-                  <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 group-hover:text-brand-500 transition">${acc.name}</h4>
-                  <span class="text-[11px] text-slate-400">${acc.bank_name || 'Credit Card'}${acc.last_four ? ' ••• ' + acc.last_four : ''}${acc.is_primary ? ' • Primary' : ''}</span>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 group-hover:text-brand-500 transition truncate">${acc.name}</h4>
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 block truncate">${acc.bank_name || 'Credit Card'}${acc.last_four ? ' ••• ' + acc.last_four : ''}${acc.is_primary ? ' • Primary ⭐' : ''}</span>
                 </div>
               </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition"></i>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition flex-shrink-0"></i>
             </div>
 
-            <div class="pt-2">
+            <div class="pt-1">
               <div class="flex items-baseline justify-between">
                 <span class="text-xs text-slate-400">Outstanding Dues</span>
-                <span class="font-mono font-bold text-base text-rose-500">${formatINR(dues)}</span>
+                <span class="font-mono font-bold text-sm sm:text-base text-rose-500">${formatINR(dues)}</span>
               </div>
-              <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-2">
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-1.5">
                 <div class="bg-rose-500 h-full rounded-full transition-all duration-500" style="width: ${usedPercent}%"></div>
               </div>
-              <div class="flex justify-between text-[11px] text-slate-400 mt-1.5">
+              <div class="flex justify-between text-[10px] sm:text-[11px] text-slate-400 mt-1.5">
                 <span>Available: <strong class="text-emerald-600 dark:text-emerald-400">${formatINR(available)}</strong></span>
                 <span>Limit: ${formatINR(limit)}</span>
               </div>
@@ -613,23 +612,23 @@ async function loadAccountsTab() {
         `;
       } else {
         assetGrid.innerHTML += `
-          <div onclick="openLedgerModal(${acc.id}, '${acc.name}')" class="card p-5 cursor-pointer hover:border-brand-500/50 transition group space-y-3">
+          <div onclick="openLedgerModal(${acc.id}, '${acc.name}')" class="card p-4 sm:p-5 cursor-pointer hover:border-brand-500/50 transition group space-y-3">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                  <i data-lucide="${acc.type === 'cash' ? 'banknote' : 'landmark'}" class="w-5 h-5"></i>
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="${acc.type === 'cash' ? 'banknote' : 'landmark'}" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                 </div>
-                <div>
-                  <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 group-hover:text-brand-500 transition">${acc.name}</h4>
-                  <span class="text-[11px] text-slate-400 capitalize">${acc.type.replace('_', ' ')}${acc.last_four ? ' ••• ' + acc.last_four : ''}${acc.is_primary ? ' • Primary ⭐' : ''}</span>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 group-hover:text-brand-500 transition truncate">${acc.name}</h4>
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 capitalize block truncate">${acc.type.replace('_', ' ')}${acc.last_four ? ' ••• ' + acc.last_four : ''}${acc.is_primary ? ' • Primary ⭐' : ''}</span>
                 </div>
               </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition"></i>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition flex-shrink-0"></i>
             </div>
 
-            <div class="pt-2 flex items-baseline justify-between">
+            <div class="pt-1 flex items-baseline justify-between">
               <span class="text-xs text-slate-400">Available Balance</span>
-              <span class="font-mono font-bold text-xl text-emerald-600 dark:text-emerald-400">${formatINR(acc.balance)}</span>
+              <span class="font-mono font-bold text-base sm:text-xl text-emerald-600 dark:text-emerald-400">${formatINR(acc.balance)}</span>
             </div>
           </div>
         `;
@@ -645,10 +644,14 @@ async function loadAccountsTab() {
 async function openLedgerModal(accountId, accountName) {
   const modal = document.getElementById('modal-ledger');
   document.getElementById('modal-ledger-title').textContent = `${accountName} Ledger`;
-  document.getElementById('modal-ledger-subtitle').textContent = 'Chronological running balance after each transaction';
+  document.getElementById('modal-ledger-subtitle').textContent = 'Chronological running balance';
 
   const tbody = document.getElementById('modal-ledger-body');
+  const mobileList = document.getElementById('modal-ledger-mobile-list');
+
   tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">Loading ledger...</td></tr>';
+  mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">Loading ledger...</p>';
+
   modal.classList.remove('hidden');
   modal.classList.add('flex');
 
@@ -657,20 +660,24 @@ async function openLedgerModal(accountId, accountName) {
     const data = await res.json();
     const ledger = data.ledger || [];
 
-    document.getElementById('modal-ledger-count').textContent = `${ledger.length} transactions recorded`;
+    document.getElementById('modal-ledger-count').textContent = `${ledger.length} transactions`;
 
     if (ledger.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">No transactions recorded for this account.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">No transactions recorded.</td></tr>';
+      mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">No transactions recorded.</p>';
       return;
     }
 
     tbody.innerHTML = '';
+    mobileList.innerHTML = '';
+
     ledger.slice().reverse().forEach((item) => {
       const isExpense = item.type === 'expense';
       const isIncome = item.type === 'income';
       const amountPrefix = isExpense ? '-' : isIncome ? '+' : '';
       const amountColor = isExpense ? 'text-rose-500' : isIncome ? 'text-emerald-500' : 'text-blue-500';
 
+      // Desktop table row
       tbody.innerHTML += `
         <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
           <td class="py-2.5 px-4 text-slate-400 text-xs">${item.date}</td>
@@ -682,10 +689,25 @@ async function openLedgerModal(accountId, accountName) {
           <td class="py-2.5 px-4 text-right text-xs font-bold text-slate-900 dark:text-slate-100">${formatINR(item.balance_after)}</td>
         </tr>
       `;
+
+      // Mobile stacked card (Zero horizontal scroll)
+      mobileList.innerHTML += `
+        <div class="p-2.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate pr-2">${item.description}</span>
+            <span class="font-mono text-xs font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(item.amount)}</span>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span>${item.date} • ${item.category}</span>
+            <span class="font-mono text-slate-700 dark:text-slate-300">Balance: <strong class="text-slate-900 dark:text-white">${formatINR(item.balance_after)}</strong></span>
+          </div>
+        </div>
+      `;
     });
   } catch (err) {
     console.error('Ledger error:', err);
     tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-rose-500">Failed to load ledger.</td></tr>';
+    mobileList.innerHTML = '<p class="p-4 text-center text-xs text-rose-500">Failed to load ledger.</p>';
   }
 }
 
@@ -756,10 +778,14 @@ async function loadTransactionsTab() {
     const total = data.total_count || 0;
 
     const tbody = document.getElementById('tx-table-body');
+    const mobileList = document.getElementById('tx-mobile-list');
+
     tbody.innerHTML = '';
+    mobileList.innerHTML = '';
 
     if (txs.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">No transactions match your filters.</td></tr>';
+      mobileList.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">No transactions match your filters.</p>';
     } else {
       txs.forEach((tx) => {
         const isExpense = tx.type === 'expense';
@@ -767,17 +793,38 @@ async function loadTransactionsTab() {
         const amountPrefix = isExpense ? '-' : isIncome ? '+' : '';
         const amountColor = isExpense ? 'text-rose-500' : isIncome ? 'text-emerald-500' : 'text-blue-500';
 
+        const tagBadges = tx.tags && tx.tags.length ? `<div class="flex flex-wrap gap-1 mt-1">${tx.tags.map((t) => `<span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[9px] text-slate-600 dark:text-slate-300">#${t}</span>`).join('')}</div>` : '';
+
+        // 1. Desktop Table Row
         tbody.innerHTML += `
           <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
             <td class="py-3 px-4 font-mono text-xs text-slate-400">${tx.date}</td>
             <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">
               ${tx.description}
-              ${tx.tags && tx.tags.length ? `<div class="flex gap-1 mt-1">${tx.tags.map((t) => `<span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[10px] text-slate-600 dark:text-slate-300">#${t}</span>`).join('')}</div>` : ''}
+              ${tagBadges}
             </td>
             <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</td>
             <td class="py-3 px-4 text-slate-500 dark:text-slate-400">${tx.account_name || ''}</td>
             <td class="py-3 px-4 text-right font-mono font-bold ${amountColor}">${amountPrefix}${formatINR(tx.amount)}</td>
           </tr>
+        `;
+
+        // 2. Mobile Stacked Card (Zero horizontal scroll!)
+        mobileList.innerHTML += `
+          <div class="p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${tx.description}</span>
+              <span class="font-mono text-xs sm:text-sm font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(tx.amount)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
+              <span class="font-mono">${tx.date}</span>
+              <span>•</span>
+              <span class="text-slate-600 dark:text-slate-300 font-medium">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</span>
+              <span>•</span>
+              <span class="text-slate-500">${tx.account_name || ''}</span>
+            </div>
+            ${tagBadges}
+          </div>
         `;
       });
     }
@@ -821,10 +868,10 @@ async function loadBudgetsTab() {
       const statusBg = isOver ? 'bg-rose-500' : isWarn ? 'bg-amber-500' : 'bg-emerald-500';
 
       container.innerHTML += `
-        <div class="card p-5 space-y-3">
+        <div class="card p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between">
-            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100">${b.category_name}</h4>
-            <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase ${isOver ? 'bg-rose-500/10 text-rose-500' : isWarn ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'}">
+            <h4 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate pr-2">${b.category_name}</h4>
+            <span class="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold uppercase flex-shrink-0 ${isOver ? 'bg-rose-500/10 text-rose-500' : isWarn ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'}">
               ${b.status.replace('_', ' ')}
             </span>
           </div>
@@ -840,7 +887,7 @@ async function loadBudgetsTab() {
 
           <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-dark-border text-slate-500 dark:text-slate-400">
             <span>Remaining: <strong class="${statusColor}">${formatINR(b.remaining)}</strong></span>
-            <span>${b.days_remaining} days (${formatINR(b.daily_remaining)}/d)</span>
+            <span>${b.days_remaining}d (${formatINR(b.daily_remaining)}/d)</span>
           </div>
         </div>
       `;
@@ -877,21 +924,21 @@ async function loadDebtsTab() {
       const isEven = net === 0;
 
       list.innerHTML += `
-        <div onclick="openDebtModal(${p.id}, '${p.name}')" class="flex items-center justify-between py-3 px-2 rounded-lg hover:bg-slate-50 dark:hover:bg-dark-hover/60 cursor-pointer transition">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 font-bold text-xs flex items-center justify-center text-slate-700 dark:text-slate-200">
+        <div onclick="openDebtModal(${p.id}, '${p.name}')" class="flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-slate-50 dark:hover:bg-dark-hover/60 cursor-pointer transition gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-700 font-bold text-xs flex items-center justify-center text-slate-700 dark:text-slate-200 flex-shrink-0">
               ${p.name.charAt(0)}
             </div>
-            <div>
-              <h5 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100">${p.name}</h5>
-              <span class="text-[11px] text-slate-400">${p.transaction_count} records</span>
+            <div class="min-w-0">
+              <h5 class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${p.name}</h5>
+              <span class="text-[10px] sm:text-[11px] text-slate-400 block">${p.transaction_count} records</span>
             </div>
           </div>
-          <div class="text-right">
+          <div class="text-right flex-shrink-0">
             <div class="font-mono text-xs sm:text-sm font-bold ${isOwed ? 'text-emerald-500' : isEven ? 'text-slate-400' : 'text-rose-500'}">
               ${isOwed ? '+' : ''}${formatINR(net)}
             </div>
-            <span class="text-[10px] text-slate-400 block">${isOwed ? 'owes you' : isEven ? 'settled' : 'you owe'}</span>
+            <span class="text-[9px] sm:text-[10px] text-slate-400 block">${isOwed ? 'owes you' : isEven ? 'settled' : 'you owe'}</span>
           </div>
         </div>
       `;
@@ -927,12 +974,12 @@ async function openDebtModal(personId, personName) {
     history.forEach((h) => {
       const isCredit = h.amount > 0;
       container.innerHTML += `
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex justify-between items-center text-xs">
-          <div>
-            <div class="font-semibold text-slate-800 dark:text-slate-100">${h.description}</div>
-            <span class="text-[10px] text-slate-400">${h.date} • Type: ${h.type}</span>
+        <div class="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex justify-between items-center text-xs gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${h.description}</div>
+            <span class="text-[10px] text-slate-400 block">${h.date} • Type: ${h.type}</span>
           </div>
-          <div class="font-mono font-bold ${isCredit ? 'text-emerald-500' : 'text-rose-500'}">
+          <div class="font-mono font-bold ${isCredit ? 'text-emerald-500' : 'text-rose-500'} flex-shrink-0">
             ${isCredit ? '+' : ''}${formatINR(h.amount)}
           </div>
         </div>

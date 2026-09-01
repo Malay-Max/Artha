@@ -1,5 +1,15 @@
 /* Artha Dashboard Custom Styling */
 
+*, ::before, ::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -19,9 +29,11 @@
 .card {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 1rem;
+  border-radius: 0.875rem;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
   transition: all 0.2s ease-in-out;
+  width: 100%;
+  max-width: 100%;
 }
 
 .dark .card {
@@ -30,19 +42,34 @@
   box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
 }
 
-/* Navigation Tabs */
+/* Navigation Tabs: Responsive 3x2 on mobile, vertical sidebar on desktop */
 .nav-tab {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 0.875rem;
-  border-radius: 0.625rem;
-  font-size: 0.8125rem;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: #64748b;
   transition: all 0.15s ease;
-  white-space: nowrap;
   width: 100%;
+  text-align: center;
+  user-select: none;
+}
+
+@media (min-width: 1024px) {
+  .nav-tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.625rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.625rem;
+    font-size: 0.8125rem;
+    text-align: left;
+  }
 }
 
 .dark .nav-tab {
@@ -60,9 +87,9 @@
 }
 
 .nav-tab.active {
-  background-color: #10b981;
+  background-color: #10b981 !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 
 /* Tab Panels */
@@ -76,8 +103,8 @@
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
