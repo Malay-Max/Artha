@@ -5,7 +5,10 @@ services:
     restart: unless-stopped
     volumes:
       - ./data:/data
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
     environment:
+      - TZ=${TZ:-Asia/Kolkata}
       - ARTHA_DB_PATH=/data/artha.db
       - ARTHA_PORT=8000
       - ARTHA_AUTH_TOKEN=${ARTHA_AUTH_TOKEN:-change-me-to-a-secure-random-token}
