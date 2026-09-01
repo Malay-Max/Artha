@@ -13,6 +13,7 @@ services:
       - "127.0.0.1:${ARTHA_HOST_PORT:-8001}:8000"
     networks:
       - openclaw-net
+      - npm-network
     cap_drop:
       - ALL
     security_opt:
@@ -21,4 +22,7 @@ services:
 networks:
   openclaw-net:
     name: openclaw-net
+    external: true
+  npm-network:
+    name: npm-network
     external: true
