@@ -28,6 +28,9 @@ async function apiFetch(url) {
       'Expires': '0',
     },
   });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+  }
   return await res.json();
 }
 
@@ -52,45 +55,51 @@ function initTheme() {
     document.documentElement.classList.add('dark');
   }
 
-  document.getElementById('btn-theme').addEventListener('click', () => {
-    document.documentElement.classList.toggle('dark');
-    const isDark = document.documentElement.classList.contains('dark');
-    localStorage.setItem('artha_theme', isDark ? 'dark' : 'light');
-    if (categoryChart) categoryChart.update();
-    if (trendsChart) trendsChart.update();
-    if (dailyChart) dailyChart.update();
-  });
+  const btnTheme = document.getElementById('btn-theme');
+  if (btnTheme) {
+    btnTheme.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      localStorage.setItem('artha_theme', isDark ? 'dark' : 'light');
+      if (categoryChart) categoryChart.update();
+      if (trendsChart) trendsChart.update();
+      if (dailyChart) dailyChart.update();
+    });
+  }
 }
 
 function initPeriodSelector() {
   const monthSelect = document.getElementById('period-month');
   const yearSelect = document.getElementById('period-year');
 
-  monthSelect.value = currentMonth;
-  yearSelect.value = currentYear;
+  if (monthSelect) monthSelect.value = currentMonth;
+  if (yearSelect) yearSelect.value = currentYear;
 
   const onPeriodChange = () => {
-    currentMonth = parseInt(monthSelect.value);
-    currentYear = parseInt(yearSelect.value);
+    if (monthSelect) currentMonth = parseInt(monthSelect.value);
+    if (yearSelect) currentYear = parseInt(yearSelect.value);
     loadDashboardData();
   };
 
-  monthSelect.addEventListener('change', onPeriodChange);
-  yearSelect.addEventListener('change', onPeriodChange);
+  if (monthSelect) monthSelect.addEventListener('change', onPeriodChange);
+  if (yearSelect) yearSelect.addEventListener('change', onPeriodChange);
 
-  // Refresh button with spinning indicator
+  // Refresh button
   const btnRefresh = document.getElementById('btn-refresh');
-  btnRefresh.addEventListener('click', async () => {
-    const icon = btnRefresh.querySelector('i') || btnRefresh.querySelector('svg');
-    if (icon) icon.classList.add('animate-spin');
-    try {
-      await loadDashboardData();
-    } finally {
-      setTimeout(() => {
-        if (icon) icon.classList.remove('animate-spin');
-      }, 400);
-    }
-  });
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', async () => {
+      btnRefresh.classList.add('animate-spin');
+      try {
+        await loadDashboardData();
+      } catch (err) {
+        console.error('Refresh error:', err);
+      } finally {
+        setTimeout(() => {
+          btnRefresh.classList.remove('animate-spin');
+        }, 500);
+      }
+    });
+  }
 }
 
 function initAutoSync() {
@@ -136,7 +145,7 @@ function switchTab(tabId) {
   if (tabId === 'budgets') loadBudgetsTab();
   if (tabId === 'debts') loadDebtsTab();
 
-  lucide.createIcons();
+  if (window.lucide) lucide.createIcons();
 }
 
 function formatINR(val) {
@@ -225,39 +234,52 @@ function renderOverview(data) {
   const recentTxs = data.recent_transactions || [];
 
   // 1. KPI Cards
-  document.getElementById('kpi-net-worth').textContent = formatINR(nw.net_worth);
-  document.getElementById('kpi-assets').textContent = formatINR(nw.total_assets);
-  document.getElementById('kpi-liabilities').textContent = formatINR(nw.total_liabilities);
+  const elNw = document.getElementById('kpi-net-worth');
+  if (elNw) elNw.textContent = formatINR(nw.net_worth);
+  const elAssets = document.getElementById('kpi-assets');
+  if (elAssets) elAssets.textContent = formatINR(nw.total_assets);
+  const elLiab = document.getElementById('kpi-liabilities');
+  if (elLiab) elLiab.textContent = formatINR(nw.total_liabilities);
 
-  document.getElementById('kpi-expense').textContent = formatINR(summary.total_expenses);
-  document.getElementById('kpi-tx-count').textContent = summary.transaction_count || 0;
+  const elExp = document.getElementById('kpi-expense');
+  if (elExp) elExp.textContent = formatINR(summary.total_expenses);
+  const elTxCount = document.getElementById('kpi-tx-count');
+  if (elTxCount) elTxCount.textContent = summary.transaction_count || 0;
 
-  document.getElementById('kpi-income').textContent = formatINR(summary.total_income);
-  document.getElementById('kpi-savings-val').textContent = formatINR(summary.savings);
-  document.getElementById('kpi-savings-rate').textContent = `${(summary.savings_rate || 0).toFixed(1)}%`;
+  const elInc = document.getElementById('kpi-income');
+  if (elInc) elInc.textContent = formatINR(summary.total_income);
+  const elSavVal = document.getElementById('kpi-savings-val');
+  if (elSavVal) elSavVal.textContent = formatINR(summary.savings);
+  const elSavRate = document.getElementById('kpi-savings-rate');
+  if (elSavRate) elSavRate.textContent = `${(summary.savings_rate || 0).toFixed(1)}%`;
 
   // Overall Budget status
   const overallBudget = budgets.find((b) => b.category_id === null) || budgets[0];
+  const elBudPercent = document.getElementById('kpi-budget-percent');
+  const elBudBar = document.getElementById('kpi-budget-bar');
+  const elBudBadge = document.getElementById('kpi-budget-badge');
+  const elDailyBurn = document.getElementById('kpi-daily-burn-val');
+
   if (overallBudget) {
-    document.getElementById('kpi-budget-percent').textContent = `${Math.round(overallBudget.percentage)}%`;
-    const bar = document.getElementById('kpi-budget-bar');
-    bar.style.width = `${Math.min(overallBudget.percentage, 100)}%`;
+    if (elBudPercent) elBudPercent.textContent = `${Math.round(overallBudget.percentage)}%`;
+    if (elBudBar) elBudBar.style.width = `${Math.min(overallBudget.percentage, 100)}%`;
 
-    const badge = document.getElementById('kpi-budget-badge');
-    badge.textContent = overallBudget.status === 'exceeded' ? 'Exceeded' : overallBudget.status === 'warning' ? 'Warning' : 'On Track';
-    badge.className = `px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${
-      overallBudget.status === 'exceeded'
-        ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-        : overallBudget.status === 'warning'
-        ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-    }`;
+    if (elBudBadge) {
+      elBudBadge.textContent = overallBudget.status === 'exceeded' ? 'Exceeded' : overallBudget.status === 'warning' ? 'Warning' : 'On Track';
+      elBudBadge.className = `px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${
+        overallBudget.status === 'exceeded'
+          ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+          : overallBudget.status === 'warning'
+          ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+      }`;
+    }
 
-    document.getElementById('kpi-daily-burn-val').textContent = `${formatINR(overallBudget.daily_remaining)}/day`;
+    if (elDailyBurn) elDailyBurn.textContent = `${formatINR(overallBudget.daily_remaining)}/day`;
   } else {
-    document.getElementById('kpi-budget-percent').textContent = 'N/A';
-    document.getElementById('kpi-budget-bar').style.width = '0%';
-    document.getElementById('kpi-daily-burn-val').textContent = 'No budget set';
+    if (elBudPercent) elBudPercent.textContent = 'N/A';
+    if (elBudBar) elBudBar.style.width = '0%';
+    if (elDailyBurn) elDailyBurn.textContent = 'No budget set';
   }
 
   // 2. Donut Chart
@@ -272,19 +294,21 @@ function renderOverview(data) {
   // 5. Recent Transactions
   renderRecentTransactions(recentTxs);
 
-  lucide.createIcons();
+  if (window.lucide) lucide.createIcons();
 }
 
 function renderCategoryDonut(categories) {
-  const ctx = document.getElementById('chart-category-donut').getContext('2d');
+  const canvas = document.getElementById('chart-category-donut');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
   const emptyEl = document.getElementById('donut-empty');
 
   if (!categories || categories.length === 0) {
-    emptyEl.classList.remove('hidden');
+    if (emptyEl) emptyEl.classList.remove('hidden');
     if (categoryChart) categoryChart.destroy();
     return;
   }
-  emptyEl.classList.add('hidden');
+  if (emptyEl) emptyEl.classList.add('hidden');
 
   const labels = categories.map((c) => c.name);
   const values = categories.map((c) => c.amount);
@@ -331,11 +355,14 @@ function renderCategoryDonut(categories) {
 }
 
 async function fetchTrendsAndRender() {
+  const canvas = document.getElementById('chart-trends');
+  if (!canvas) return;
+
   try {
     const data = await apiFetch('/api/analytics?months=6');
     const trends = (data.trends || []).slice().reverse();
 
-    const ctx = document.getElementById('chart-trends').getContext('2d');
+    const ctx = canvas.getContext('2d');
     if (trendsChart) trendsChart.destroy();
 
     const labels = trends.map((t) => t.month);
@@ -409,6 +436,7 @@ async function fetchTrendsAndRender() {
 
 function renderQuickAccounts(assets, liabilities) {
   const container = document.getElementById('overview-accounts-list');
+  if (!container) return;
   container.innerHTML = '';
 
   const all = [...assets, ...liabilities];
@@ -439,6 +467,7 @@ function renderQuickAccounts(assets, liabilities) {
 
 function renderRecentTransactions(txs) {
   const container = document.getElementById('overview-recent-txs');
+  if (!container) return;
   container.innerHTML = '';
 
   if (!txs || txs.length === 0) {
@@ -483,79 +512,88 @@ async function loadAnalyticsTab() {
 
     // 1. Daily Spends Chart
     const dailyAvg = data.daily_average || {};
-    document.getElementById('analytics-daily-avg').textContent = formatINR(dailyAvg.average_daily_spend || 0);
-    document.getElementById('analytics-weekday-avg').textContent = formatINR(dailyAvg.average_weekday_spend || 0);
-    document.getElementById('analytics-weekend-avg').textContent = formatINR(dailyAvg.average_weekend_spend || 0);
+    const elAvg = document.getElementById('analytics-daily-avg');
+    if (elAvg) elAvg.textContent = formatINR(dailyAvg.average_daily_spend || 0);
+    const elWk = document.getElementById('analytics-weekday-avg');
+    if (elWk) elWk.textContent = formatINR(dailyAvg.average_weekday_spend || 0);
+    const elWknd = document.getElementById('analytics-weekend-avg');
+    if (elWknd) elWknd.textContent = formatINR(dailyAvg.average_weekend_spend || 0);
 
     renderDailySpendChart(dailyAvg.day_by_day || {});
 
     // 2. Top Outflows
     const topContainer = document.getElementById('analytics-top-expenses');
-    topContainer.innerHTML = '';
-    const topExpenses = data.top_expenses || [];
-    if (topExpenses.length === 0) {
-      topContainer.innerHTML = '<p class="text-xs text-slate-400">No expenses recorded for this month.</p>';
-    } else {
-      topExpenses.forEach((item, idx) => {
-        topContainer.innerHTML += `
-          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border text-xs gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center text-[10px] flex-shrink-0">${idx + 1}</span>
-              <div class="min-w-0">
-                <span class="font-semibold text-slate-800 dark:text-slate-200 block truncate">${item.description}</span>
-                <span class="text-[10px] text-slate-400 block">${item.date} • ${item.category_name || 'General'}</span>
+    if (topContainer) {
+      topContainer.innerHTML = '';
+      const topExpenses = data.top_expenses || [];
+      if (topExpenses.length === 0) {
+        topContainer.innerHTML = '<p class="text-xs text-slate-400">No expenses recorded for this month.</p>';
+      } else {
+        topExpenses.forEach((item, idx) => {
+          topContainer.innerHTML += `
+            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border text-xs gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center text-[10px] flex-shrink-0">${idx + 1}</span>
+                <div class="min-w-0">
+                  <span class="font-semibold text-slate-800 dark:text-slate-200 block truncate">${item.description}</span>
+                  <span class="text-[10px] text-slate-400 block">${item.date} • ${item.category_name || 'General'}</span>
+                </div>
               </div>
+              <span class="font-mono font-bold text-rose-500 flex-shrink-0">${formatINR(item.amount)}</span>
             </div>
-            <span class="font-mono font-bold text-rose-500 flex-shrink-0">${formatINR(item.amount)}</span>
-          </div>
-        `;
-      });
+          `;
+        });
+      }
     }
 
     // 3. Hierarchical Categories Detail
     const catContainer = document.getElementById('analytics-categories-detailed');
-    catContainer.innerHTML = '';
-    const breakdowns = data.category_breakdown || [];
-    if (breakdowns.length === 0) {
-      catContainer.innerHTML = '<p class="text-xs text-slate-400 col-span-full">No category breakdown data.</p>';
-    } else {
-      breakdowns.forEach((cat) => {
-        let subItems = '';
-        if (cat.subcategories && cat.subcategories.length > 0) {
-          cat.subcategories.forEach((sub) => {
-            subItems += `
-              <div class="flex items-center justify-between text-xs py-1 border-t border-slate-100 dark:border-dark-border/50 text-slate-600 dark:text-slate-400">
-                <span class="truncate pr-2">${sub.name}</span>
-                <span class="font-mono flex-shrink-0">${formatINR(sub.amount)} (${sub.percentage.toFixed(0)}%)</span>
-              </div>
-            `;
-          });
-        }
+    if (catContainer) {
+      catContainer.innerHTML = '';
+      const breakdowns = data.category_breakdown || [];
+      if (breakdowns.length === 0) {
+        catContainer.innerHTML = '<p class="text-xs text-slate-400 col-span-full">No category breakdown data.</p>';
+      } else {
+        breakdowns.forEach((cat) => {
+          let subItems = '';
+          if (cat.subcategories && cat.subcategories.length > 0) {
+            cat.subcategories.forEach((sub) => {
+              subItems += `
+                <div class="flex items-center justify-between text-xs py-1 border-t border-slate-100 dark:border-dark-border/50 text-slate-600 dark:text-slate-400">
+                  <span class="truncate pr-2">${sub.name}</span>
+                  <span class="font-mono flex-shrink-0">${formatINR(sub.amount)} (${sub.percentage.toFixed(0)}%)</span>
+                </div>
+              `;
+            });
+          }
 
-        catContainer.innerHTML += `
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate pr-2">${cat.name}</span>
-              <span class="font-mono font-bold text-sm text-rose-500 flex-shrink-0">${formatINR(cat.amount)}</span>
+          catContainer.innerHTML += `
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate pr-2">${cat.name}</span>
+                <span class="font-mono font-bold text-sm text-rose-500 flex-shrink-0">${formatINR(cat.amount)}</span>
+              </div>
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-brand-500 h-full rounded-full" style="width: ${Math.min(cat.percentage, 100)}%"></div>
+              </div>
+              <div class="text-[11px] text-slate-400 text-right">${cat.percentage.toFixed(1)}% of total expenses</div>
+              ${subItems ? `<div class="pt-1 space-y-1">${subItems}</div>` : ''}
             </div>
-            <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
-              <div class="bg-brand-500 h-full rounded-full" style="width: ${Math.min(cat.percentage, 100)}%"></div>
-            </div>
-            <div class="text-[11px] text-slate-400 text-right">${cat.percentage.toFixed(1)}% of total expenses</div>
-            ${subItems ? `<div class="pt-1 space-y-1">${subItems}</div>` : ''}
-          </div>
-        `;
-      });
+          `;
+        });
+      }
     }
 
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
   } catch (err) {
     console.error('Analytics tab error:', err);
   }
 }
 
 function renderDailySpendChart(dayData) {
-  const ctx = document.getElementById('chart-daily-spend').getContext('2d');
+  const canvas = document.getElementById('chart-daily-spend');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
   if (dailyChart) dailyChart.destroy();
 
   const labels = Object.keys(dayData).map((d) => d.split('-')[2]);
@@ -616,13 +654,13 @@ async function loadAccountsTab() {
     const assetGrid = document.getElementById('accounts-asset-grid');
     const ccGrid = document.getElementById('accounts-cc-grid');
 
-    assetGrid.innerHTML = '';
-    ccGrid.innerHTML = '';
+    if (assetGrid) assetGrid.innerHTML = '';
+    if (ccGrid) ccGrid.innerHTML = '';
 
     accounts.forEach((acc) => {
       const isCC = acc.type === 'credit_card';
 
-      if (isCC) {
+      if (isCC && ccGrid) {
         const limit = acc.credit_limit || 0;
         const dues = acc.balance || 0;
         const available = acc.available_credit !== undefined ? acc.available_credit : limit - dues;
@@ -658,7 +696,7 @@ async function loadAccountsTab() {
             </div>
           </div>
         `;
-      } else {
+      } else if (assetGrid) {
         assetGrid.innerHTML += `
           <div onclick="openLedgerModal(${acc.id}, '${acc.name}')" class="card p-4 sm:p-5 cursor-pointer hover:border-brand-500/50 transition group space-y-3">
             <div class="flex items-center justify-between">
@@ -683,7 +721,7 @@ async function loadAccountsTab() {
       }
     });
 
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
   } catch (err) {
     console.error('Accounts tab error:', err);
   }
@@ -691,14 +729,15 @@ async function loadAccountsTab() {
 
 async function openLedgerModal(accountId, accountName) {
   const modal = document.getElementById('modal-ledger');
+  if (!modal) return;
   document.getElementById('modal-ledger-title').textContent = `${accountName} Ledger`;
   document.getElementById('modal-ledger-subtitle').textContent = 'Chronological running balance';
 
   const tbody = document.getElementById('modal-ledger-body');
   const mobileList = document.getElementById('modal-ledger-mobile-list');
 
-  tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">Loading ledger...</td></tr>';
-  mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">Loading ledger...</p>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">Loading ledger...</td></tr>';
+  if (mobileList) mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">Loading ledger...</p>';
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -707,16 +746,17 @@ async function openLedgerModal(accountId, accountName) {
     const data = await apiFetch(`/api/accounts/${accountId}/ledger?limit=100`);
     const ledger = data.ledger || [];
 
-    document.getElementById('modal-ledger-count').textContent = `${ledger.length} transactions`;
+    const elCount = document.getElementById('modal-ledger-count');
+    if (elCount) elCount.textContent = `${ledger.length} transactions`;
 
     if (ledger.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">No transactions recorded.</td></tr>';
-      mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">No transactions recorded.</p>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">No transactions recorded.</td></tr>';
+      if (mobileList) mobileList.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">No transactions recorded.</p>';
       return;
     }
 
-    tbody.innerHTML = '';
-    mobileList.innerHTML = '';
+    if (tbody) tbody.innerHTML = '';
+    if (mobileList) mobileList.innerHTML = '';
 
     ledger.slice().reverse().forEach((item) => {
       const isExpense = item.type === 'expense';
@@ -725,43 +765,49 @@ async function openLedgerModal(accountId, accountName) {
       const amountColor = isExpense ? 'text-rose-500' : isIncome ? 'text-emerald-500' : 'text-blue-500';
 
       // Desktop table row
-      tbody.innerHTML += `
-        <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
-          <td class="py-2.5 px-4 text-slate-400 text-xs">${item.date}</td>
-          <td class="py-2.5 px-4 font-sans text-xs font-medium text-slate-800 dark:text-slate-200">
-            ${item.description}
-            <span class="text-[10px] text-slate-400 block">${item.category}</span>
-          </td>
-          <td class="py-2.5 px-4 text-right text-xs font-bold ${amountColor}">${amountPrefix}${formatINR(item.amount)}</td>
-          <td class="py-2.5 px-4 text-right text-xs font-bold text-slate-900 dark:text-slate-100">${formatINR(item.balance_after)}</td>
-        </tr>
-      `;
+      if (tbody) {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
+            <td class="py-2.5 px-4 text-slate-400 text-xs">${item.date}</td>
+            <td class="py-2.5 px-4 font-sans text-xs font-medium text-slate-800 dark:text-slate-200">
+              ${item.description}
+              <span class="text-[10px] text-slate-400 block">${item.category}</span>
+            </td>
+            <td class="py-2.5 px-4 text-right text-xs font-bold ${amountColor}">${amountPrefix}${formatINR(item.amount)}</td>
+            <td class="py-2.5 px-4 text-right text-xs font-bold text-slate-900 dark:text-slate-100">${formatINR(item.balance_after)}</td>
+          </tr>
+        `;
+      }
 
       // Mobile stacked card (Zero horizontal scroll)
-      mobileList.innerHTML += `
-        <div class="p-2.5 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate pr-2">${item.description}</span>
-            <span class="font-mono text-xs font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(item.amount)}</span>
+      if (mobileList) {
+        mobileList.innerHTML += `
+          <div class="p-2.5 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate pr-2">${item.description}</span>
+              <span class="font-mono text-xs font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(item.amount)}</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>${item.date} • ${item.category}</span>
+              <span class="font-mono text-slate-700 dark:text-slate-300">Balance: <strong class="text-slate-900 dark:text-white">${formatINR(item.balance_after)}</strong></span>
+            </div>
           </div>
-          <div class="flex items-center justify-between text-[10px] text-slate-400">
-            <span>${item.date} • ${item.category}</span>
-            <span class="font-mono text-slate-700 dark:text-slate-300">Balance: <strong class="text-slate-900 dark:text-white">${formatINR(item.balance_after)}</strong></span>
-          </div>
-        </div>
-      `;
+        `;
+      }
     });
   } catch (err) {
     console.error('Ledger error:', err);
-    tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-rose-500">Failed to load ledger.</td></tr>';
-    mobileList.innerHTML = '<p class="p-4 text-center text-xs text-rose-500">Failed to load ledger.</p>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-rose-500">Failed to load ledger.</td></tr>';
+    if (mobileList) mobileList.innerHTML = '<p class="p-4 text-center text-xs text-rose-500">Failed to load ledger.</p>';
   }
 }
 
 function closeLedgerModal() {
   const modal = document.getElementById('modal-ledger');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
 }
 
 // ==================== TAB 4: TRANSACTIONS EXPLORER ====================
@@ -773,41 +819,54 @@ function initTxFilters() {
   const typeSelect = document.getElementById('tx-filter-type');
 
   let debounceTimer;
-  searchInput.addEventListener('input', () => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      txOffset = 0;
-      loadTransactionsTab();
-    }, 300);
-  });
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        txOffset = 0;
+        loadTransactionsTab();
+      }, 300);
+    });
+  }
 
   const onFilter = () => {
     txOffset = 0;
     loadTransactionsTab();
   };
 
-  accSelect.addEventListener('change', onFilter);
-  catSelect.addEventListener('change', onFilter);
-  typeSelect.addEventListener('change', onFilter);
+  if (accSelect) accSelect.addEventListener('change', onFilter);
+  if (catSelect) catSelect.addEventListener('change', onFilter);
+  if (typeSelect) typeSelect.addEventListener('change', onFilter);
 
-  document.getElementById('tx-btn-prev').addEventListener('click', () => {
-    if (txOffset >= txLimit) {
-      txOffset -= txLimit;
+  const btnPrev = document.getElementById('tx-btn-prev');
+  if (btnPrev) {
+    btnPrev.addEventListener('click', () => {
+      if (txOffset >= txLimit) {
+        txOffset -= txLimit;
+        loadTransactionsTab();
+      }
+    });
+  }
+
+  const btnNext = document.getElementById('tx-btn-next');
+  if (btnNext) {
+    btnNext.addEventListener('click', () => {
+      txOffset += txLimit;
       loadTransactionsTab();
-    }
-  });
-
-  document.getElementById('tx-btn-next').addEventListener('click', () => {
-    txOffset += txLimit;
-    loadTransactionsTab();
-  });
+    });
+  }
 }
 
 async function loadTransactionsTab() {
-  const search = document.getElementById('tx-search').value;
-  const accountId = document.getElementById('tx-filter-account').value;
-  const categoryId = document.getElementById('tx-filter-category').value;
-  const type = document.getElementById('tx-filter-type').value;
+  const searchEl = document.getElementById('tx-search');
+  const accEl = document.getElementById('tx-filter-account');
+  const catEl = document.getElementById('tx-filter-category');
+  const typeEl = document.getElementById('tx-filter-type');
+
+  const search = searchEl ? searchEl.value : '';
+  const accountId = accEl ? accEl.value : '';
+  const categoryId = catEl ? catEl.value : '';
+  const type = typeEl ? typeEl.value : '';
 
   const params = new URLSearchParams({
     limit: txLimit,
@@ -826,12 +885,12 @@ async function loadTransactionsTab() {
     const tbody = document.getElementById('tx-table-body');
     const mobileList = document.getElementById('tx-mobile-list');
 
-    tbody.innerHTML = '';
-    mobileList.innerHTML = '';
+    if (tbody) tbody.innerHTML = '';
+    if (mobileList) mobileList.innerHTML = '';
 
     if (txs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">No transactions match your filters.</td></tr>';
-      mobileList.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">No transactions match your filters.</p>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">No transactions match your filters.</td></tr>';
+      if (mobileList) mobileList.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">No transactions match your filters.</p>';
     } else {
       txs.forEach((tx) => {
         const isExpense = tx.type === 'expense';
@@ -842,43 +901,50 @@ async function loadTransactionsTab() {
         const tagBadges = tx.tags && tx.tags.length ? `<div class="flex flex-wrap gap-1 mt-1">${tx.tags.map((t) => `<span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[9px] text-slate-600 dark:text-slate-300">#${t}</span>`).join('')}</div>` : '';
 
         // 1. Desktop Table Row
-        tbody.innerHTML += `
-          <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
-            <td class="py-3 px-4 font-mono text-xs text-slate-400">${tx.date}</td>
-            <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">
-              ${tx.description}
-              ${tagBadges}
-            </td>
-            <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</td>
-            <td class="py-3 px-4 text-slate-500 dark:text-slate-400">${tx.account_name || ''}</td>
-            <td class="py-3 px-4 text-right font-mono font-bold ${amountColor}">${amountPrefix}${formatINR(tx.amount)}</td>
-          </tr>
-        `;
+        if (tbody) {
+          tbody.innerHTML += `
+            <tr class="hover:bg-slate-50/50 dark:hover:bg-dark-hover/50 transition">
+              <td class="py-3 px-4 font-mono text-xs text-slate-400">${tx.date}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">
+                ${tx.description}
+                ${tagBadges}
+              </td>
+              <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</td>
+              <td class="py-3 px-4 text-slate-500 dark:text-slate-400">${tx.account_name || ''}</td>
+              <td class="py-3 px-4 text-right font-mono font-bold ${amountColor}">${amountPrefix}${formatINR(tx.amount)}</td>
+            </tr>
+          `;
+        }
 
         // 2. Mobile Stacked Card (Zero horizontal scroll!)
-        mobileList.innerHTML += `
-          <div class="p-3.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${tx.description}</span>
-              <span class="font-mono text-xs sm:text-sm font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(tx.amount)}</span>
+        if (mobileList) {
+          mobileList.innerHTML += `
+            <div class="p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${tx.description}</span>
+                <span class="font-mono text-xs sm:text-sm font-bold ${amountColor} flex-shrink-0">${amountPrefix}${formatINR(tx.amount)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
+                <span class="font-mono">${tx.date}</span>
+                <span>•</span>
+                <span class="text-slate-600 dark:text-slate-300 font-medium">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</span>
+                <span>•</span>
+                <span class="text-slate-500">${tx.account_name || ''}</span>
+              </div>
+              ${tagBadges}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
-              <span class="font-mono">${tx.date}</span>
-              <span>•</span>
-              <span class="text-slate-600 dark:text-slate-300 font-medium">${tx.category_name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')}</span>
-              <span>•</span>
-              <span class="text-slate-500">${tx.account_name || ''}</span>
-            </div>
-            ${tagBadges}
-          </div>
-        `;
+          `;
+        }
       });
     }
 
     // Pagination controls
-    document.getElementById('tx-pagination-info').textContent = `Showing ${txs.length > 0 ? txOffset + 1 : 0}–${Math.min(txOffset + txs.length, total)} of ${total}`;
-    document.getElementById('tx-btn-prev').disabled = txOffset === 0;
-    document.getElementById('tx-btn-next').disabled = !data.has_more;
+    const elPagInfo = document.getElementById('tx-pagination-info');
+    if (elPagInfo) elPagInfo.textContent = `Showing ${txs.length > 0 ? txOffset + 1 : 0}–${Math.min(txOffset + txs.length, total)} of ${total}`;
+    const btnPrev = document.getElementById('tx-btn-prev');
+    if (btnPrev) btnPrev.disabled = txOffset === 0;
+    const btnNext = document.getElementById('tx-btn-next');
+    if (btnNext) btnNext.disabled = !data.has_more;
   } catch (err) {
     console.error('Tx table error:', err);
   }
@@ -892,6 +958,7 @@ async function loadBudgetsTab() {
     const budgets = data.budgets || [];
 
     const container = document.getElementById('budgets-grid');
+    if (!container) return;
     container.innerHTML = '';
 
     if (budgets.length === 0) {
@@ -902,7 +969,7 @@ async function loadBudgetsTab() {
           <p class="text-xs">Set a budget anytime via Telegram (e.g. <em>"Set a ₹8,000 Food budget"</em>).</p>
         </div>
       `;
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
       return;
     }
 
@@ -938,7 +1005,7 @@ async function loadBudgetsTab() {
       `;
     });
 
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
   } catch (err) {
     console.error('Budgets tab error:', err);
   }
@@ -950,10 +1017,13 @@ async function loadDebtsTab() {
   try {
     const data = await apiFetch('/api/debts');
 
-    document.getElementById('debt-total-owed').textContent = formatINR(data.total_owed_to_you || 0);
-    document.getElementById('debt-total-owe').textContent = formatINR(data.total_you_owe || 0);
+    const elOwed = document.getElementById('debt-total-owed');
+    if (elOwed) elOwed.textContent = formatINR(data.total_owed_to_you || 0);
+    const elOwe = document.getElementById('debt-total-owe');
+    if (elOwe) elOwe.textContent = formatINR(data.total_you_owe || 0);
 
     const list = document.getElementById('debts-people-list');
+    if (!list) return;
     list.innerHTML = '';
     const debts = data.debts || [];
 
@@ -994,10 +1064,11 @@ async function loadDebtsTab() {
 
 async function openDebtModal(personId, personName) {
   const modal = document.getElementById('modal-debt');
+  if (!modal) return;
   document.getElementById('modal-debt-title').textContent = `${personName} — Debt Ledger`;
 
   const container = document.getElementById('modal-debt-body');
-  container.innerHTML = '<p class="text-center text-xs text-slate-400">Loading history...</p>';
+  if (container) container.innerHTML = '<p class="text-center text-xs text-slate-400">Loading history...</p>';
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -1006,39 +1077,49 @@ async function openDebtModal(personId, personName) {
     const data = await apiFetch(`/api/debts/${personId}`);
     const history = data.history || [];
 
-    document.getElementById('modal-debt-subtitle').textContent = `Net Balance: ${formatINR(data.net_balance)}`;
+    const elSub = document.getElementById('modal-debt-subtitle');
+    if (elSub) elSub.textContent = `Net Balance: ${formatINR(data.net_balance)}`;
 
     if (history.length === 0) {
-      container.innerHTML = '<p class="text-center text-xs text-slate-400">No records found with this person.</p>';
+      if (container) container.innerHTML = '<p class="text-center text-xs text-slate-400">No records found with this person.</p>';
       return;
     }
 
-    container.innerHTML = '';
-    history.forEach((h) => {
-      const isCredit = h.amount > 0;
-      container.innerHTML += `
-        <div class="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex justify-between items-center text-xs gap-2">
-          <div class="min-w-0">
-            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${h.description}</div>
-            <span class="text-[10px] text-slate-400 block">${h.date} • Type: ${h.type}</span>
+    if (container) {
+      container.innerHTML = '';
+      history.forEach((h) => {
+        const isCredit = h.amount > 0;
+        container.innerHTML += `
+          <div class="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex justify-between items-center text-xs gap-2">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${h.description}</div>
+              <span class="text-[10px] text-slate-400 block">${h.date} • Type: ${h.type}</span>
+            </div>
+            <div class="font-mono font-bold ${isCredit ? 'text-emerald-500' : 'text-rose-500'} flex-shrink-0">
+              ${isCredit ? '+' : ''}${formatINR(h.amount)}
+            </div>
           </div>
-          <div class="font-mono font-bold ${isCredit ? 'text-emerald-500' : 'text-rose-500'} flex-shrink-0">
-            ${isCredit ? '+' : ''}${formatINR(h.amount)}
-          </div>
-        </div>
-      `;
-    });
+        `;
+      });
+    }
   } catch (err) {
     console.error('Debt modal error:', err);
-    container.innerHTML = '<p class="text-center text-xs text-rose-500">Failed to load debt history.</p>';
+    if (container) container.innerHTML = '<p class="text-center text-xs text-rose-500">Failed to load debt history.</p>';
   }
 }
 
 function initModals() {
-  document.getElementById('modal-ledger-close').addEventListener('click', closeLedgerModal);
-  document.getElementById('modal-debt-close').addEventListener('click', () => {
-    const modal = document.getElementById('modal-debt');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  });
+  const closeLedgerBtn = document.getElementById('modal-ledger-close');
+  if (closeLedgerBtn) closeLedgerBtn.addEventListener('click', closeLedgerModal);
+
+  const closeDebtBtn = document.getElementById('modal-debt-close');
+  if (closeDebtBtn) {
+    closeDebtBtn.addEventListener('click', () => {
+      const modal = document.getElementById('modal-debt');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    });
+  }
 }
