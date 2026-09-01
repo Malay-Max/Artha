@@ -32,22 +32,12 @@ import artha.tools.reports
 import artha.tools.tags
 import artha.tools.transactions
 
+# Register Web Dashboard and REST API routes
+from artha.web import register_web_routes
+register_web_routes(mcp)
+
 
 # Custom Health Check and Debug Endpoints
-@mcp.custom_route("/", methods=["GET"])
-async def root_status(request: Request):
-    """Root status endpoint for health monitoring."""
-    tools = await mcp.list_tools()
-    client_ip = request.client.host if request.client else "unknown"
-    logger.info(f"[HTTP] GET / from {client_ip}")
-    return JSONResponse({
-        "service": "Artha Personal Finance MCP Server",
-        "status": "running",
-        "mcp_endpoint": "/mcp",
-        "tools_count": len(tools),
-    })
-
-
 @mcp.custom_route("/health", methods=["GET"])
 async def health_check(request: Request):
     """Health check endpoint returning tool count and tool list."""
@@ -57,6 +47,7 @@ async def health_check(request: Request):
     logger.info(f"[HTTP] GET /health from {client_ip} (tools_count={len(tools)})")
     return JSONResponse({
         "status": "healthy",
+        "service": "Artha Personal Finance MCP & Dashboard",
         "tools_count": len(tools),
         "tools": tool_names,
     })
@@ -82,7 +73,7 @@ async def debug_tools(request: Request):
 
 
 def main():
-    """Entry point for the Artha MCP server."""
+    """Entry point for the Artha MCP server & Web Dashboard."""
     logger.info("Initializing Artha Database...")
     init_db()
     logger.info("Database initialized successfully.")
@@ -97,7 +88,7 @@ def main():
         logger.warning(f"Could not list tools during startup: {e}")
 
     port = int(os.environ.get("ARTHA_PORT", 8000))
-    logger.info(f"Starting Artha MCP Server on port {port} (transport: streamable-http)...")
+    logger.info(f"Starting Artha MCP Server & Web Dashboard on port {port} (transport: streamable-http)...")
 
     mcp.run(transport="streamable-http", host="0.0.0.0", port=port)
 

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Artha 💰 — Personal Finance Dashboard</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            },
+            dark: {
+              bg: '#0b0f17',
+              card: '#121824',
+              hover: '#1a2233',
+              border: '#1f293d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="bg-slate-50 dark:bg-dark-bg text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-dark-bg/85 border-b border-slate-200 dark:border-dark-border px-4 lg:px-8 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-brand-500/20 text-white font-bold text-xl tracking-tight">
+        अ
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg leading-none tracking-tight">Artha</h1>
+          <span class="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">Live</span>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Personal Finance Engine</p>
+      </div>
+    </div>
+
+    <!-- Date / Filter Selector & Controls -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Period Selector -->
+      <div class="flex items-center gap-1.5 bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-lg px-2 py-1 shadow-sm text-sm">
+        <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
+        <select id="period-month" class="bg-transparent text-xs sm:text-sm font-medium focus:outline-none cursor-pointer text-slate-700 dark:text-slate-200">
+          <option value="1">January</option>
+          <option value="2">February</option>
+          <option value="3">March</option>
+          <option value="4">April</option>
+          <option value="5">May</option>
+          <option value="6">June</option>
+          <option value="7">July</option>
+          <option value="8">August</option>
+          <option value="9">September</option>
+          <option value="10">October</option>
+          <option value="11">November</option>
+          <option value="12">December</option>
+        </select>
+        <select id="period-year" class="bg-transparent text-xs sm:text-sm font-medium focus:outline-none cursor-pointer text-slate-700 dark:text-slate-200">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+
+      <!-- Refresh Button -->
+      <button id="btn-refresh" title="Refresh Data" class="p-2 rounded-lg bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border hover:bg-slate-100 dark:hover:bg-dark-hover transition text-slate-600 dark:text-slate-300 shadow-sm">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Theme Toggle -->
+      <button id="btn-theme" title="Toggle Theme" class="p-2 rounded-lg bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border hover:bg-slate-100 dark:hover:bg-dark-hover transition text-slate-600 dark:text-slate-300 shadow-sm">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container & Navigation Tabs -->
+  <div class="flex-1 flex flex-col lg:flex-row max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 gap-6">
+
+    <!-- Sidebar Navigation (Desktop) / Tab Bar (Mobile) -->
+    <aside class="w-full lg:w-64 flex-shrink-0">
+      <nav class="flex lg:flex-col gap-1.5 p-1.5 bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-xl shadow-sm overflow-x-auto">
+        <button class="nav-tab active" data-tab="overview">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Overview</span>
+        </button>
+        <button class="nav-tab" data-tab="analytics">
+          <i data-lucide="pie-chart" class="w-4 h-4"></i>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-tab" data-tab="accounts">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+          <span>Accounts & Ledgers</span>
+        </button>
+        <button class="nav-tab" data-tab="transactions">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>Transactions</span>
+        </button>
+        <button class="nav-tab" data-tab="budgets">
+          <i data-lucide="target" class="w-4 h-4"></i>
+          <span>Budgets</span>
+        </button>
+        <button class="nav-tab" data-tab="debts">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Debts & Splits</span>
+        </button>
+      </nav>
+
+      <!-- Telegram Tip Card -->
+      <div class="hidden lg:block mt-6 p-4 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border border-brand-500/20 text-xs">
+        <div class="flex items-center gap-2 font-semibold text-brand-600 dark:text-brand-400 mb-1.5">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+          <span>Telegram Flow</span>
+        </div>
+        <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
+          Log expenses right after you pay via Telegram. This dashboard automatically reflects all changes in real time.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Content Area -->
+    <main class="flex-1 min-w-0 space-y-6">
+
+      <!-- ==================== TAB 1: OVERVIEW ==================== -->
+      <section id="tab-overview" class="tab-pane active space-y-6">
+        
+        <!-- KPI Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          
+          <!-- Net Worth -->
+          <div class="card p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2">
+              <span>Total Net Worth</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-net-worth" class="text-2xl lg:text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">
+              ₹0.00
+            </div>
+            <div id="kpi-net-worth-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-2 flex items-center gap-2">
+              <span>Assets: <strong id="kpi-assets" class="text-emerald-600 dark:text-emerald-400">₹0</strong></span>
+              <span>•</span>
+              <span>Dues: <strong id="kpi-liabilities" class="text-rose-500">₹0</strong></span>
+            </div>
+          </div>
+
+          <!-- Monthly Expenses -->
+          <div class="card p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2">
+              <span>Month Expenses</span>
+              <div class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center">
+                <i data-lucide="trending-down" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-expense" class="text-2xl lg:text-3xl font-bold font-mono tracking-tight text-rose-600 dark:text-rose-400">
+              ₹0.00
+            </div>
+            <div id="kpi-expense-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+              Across <span id="kpi-tx-count">0</span> transactions
+            </div>
+          </div>
+
+          <!-- Monthly Income -->
+          <div class="card p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2">
+              <span>Month Income</span>
+              <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center">
+                <i data-lucide="trending-up" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="kpi-income" class="text-2xl lg:text-3xl font-bold font-mono tracking-tight text-brand-600 dark:text-brand-400">
+              ₹0.00
+            </div>
+            <div id="kpi-savings" class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+              Net Savings: <strong id="kpi-savings-val">₹0.00</strong> (<span id="kpi-savings-rate">0%</span>)
+            </div>
+          </div>
+
+          <!-- Overall Budget Health -->
+          <div class="card p-5 relative overflow-hidden">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2">
+              <span>Budget Health</span>
+              <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                <i data-lucide="target" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="kpi-budget-badge" class="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                On Track
+              </span>
+              <span id="kpi-budget-percent" class="text-lg font-bold font-mono">0%</span>
+            </div>
+            <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-3">
+              <div id="kpi-budget-bar" class="bg-brand-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div id="kpi-daily-burn" class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+              Daily allowance: <strong id="kpi-daily-burn-val">₹0/day</strong>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Charts Grid (2 columns on large screen) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Category Spending Donut Chart -->
+          <div class="card p-5 lg:col-span-5 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-brand-500"></i>
+                <span>Spending by Category</span>
+              </h3>
+              <span class="text-xs text-slate-400" id="donut-period-label">This Month</span>
+            </div>
+            <div class="relative flex-1 flex items-center justify-center min-h-[240px]">
+              <canvas id="chart-category-donut"></canvas>
+              <div id="donut-empty" class="hidden absolute text-center text-xs text-slate-400">
+                No expense transactions found for this period.
+              </div>
+            </div>
+          </div>
+
+          <!-- 6-Month Income vs Expense Trends Chart -->
+          <div class="card p-5 lg:col-span-7 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-500"></i>
+                <span>6-Month Cashflow Trend</span>
+              </h3>
+              <span class="text-xs text-slate-400">Income vs Expenses</span>
+            </div>
+            <div class="relative flex-1 min-h-[240px]">
+              <canvas id="chart-trends"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Two Column Section: Accounts List & Recent Transactions -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Quick Accounts Status -->
+          <div class="card p-5 lg:col-span-5 space-y-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+                <i data-lucide="credit-card" class="w-4 h-4 text-emerald-500"></i>
+                <span>Accounts & Cards</span>
+              </h3>
+              <button class="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer" onclick="switchTab('accounts')">View All</button>
+            </div>
+            <div id="overview-accounts-list" class="space-y-2.5">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+          <!-- Recent Transactions Feed -->
+          <div class="card p-5 lg:col-span-7 space-y-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-blue-500"></i>
+                <span>Recent Transactions</span>
+              </h3>
+              <button class="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer" onclick="switchTab('transactions')">View Explorer</button>
+            </div>
+            <div id="overview-recent-txs" class="divide-y divide-slate-100 dark:divide-dark-border">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ==================== TAB 2: ANALYTICS ==================== -->
+      <section id="tab-analytics" class="tab-pane space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Daily Spend Breakdown -->
+          <div class="card p-5 lg:col-span-8 space-y-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+                <i data-lucide="calendar" class="w-4 h-4 text-emerald-500"></i>
+                <span>Daily Spending Spikes</span>
+              </h3>
+              <div class="text-xs text-slate-400 flex items-center gap-3">
+                <span>Avg: <strong id="analytics-daily-avg" class="text-slate-800 dark:text-slate-200">₹0</strong></span>
+                <span>Weekday: <strong id="analytics-weekday-avg">₹0</strong></span>
+                <span>Weekend: <strong id="analytics-weekend-avg">₹0</strong></span>
+              </div>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="chart-daily-spend"></canvas>
+            </div>
+          </div>
+
+          <!-- Top Expenses of the Month -->
+          <div class="card p-5 lg:col-span-4 space-y-3">
+            <h3 class="font-bold text-sm tracking-tight flex items-center gap-2 mb-2">
+              <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+              <span>Top Month Outflows</span>
+            </h3>
+            <div id="analytics-top-expenses" class="space-y-2.5">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Hierarchical Categories Detail -->
+        <div class="card p-5 space-y-4">
+          <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-500"></i>
+            <span>Detailed Category & Subcategory Breakdown</span>
+          </h3>
+          <div id="analytics-categories-detailed" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ACCOUNTS & LEDGERS ==================== -->
+      <section id="tab-accounts" class="tab-pane space-y-6">
+        
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Your Financial Repositories</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Click on any account to view its full chronological running ledger.</p>
+          </div>
+        </div>
+
+        <!-- Bank Accounts & Cash Wallets (Assets) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+            <span>Bank Accounts, Cash & Digital Wallets</span>
+          </h3>
+          <div id="accounts-asset-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Credit Cards (Liabilities & Limits) -->
+        <div class="space-y-3 pt-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+            <span>Credit Cards & Limits</span>
+          </h3>
+          <div id="accounts-cc-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ==================== TAB 4: TRANSACTIONS EXPLORER ==================== -->
+      <section id="tab-transactions" class="tab-pane space-y-4">
+        
+        <!-- Filter Toolbar -->
+        <div class="card p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Search -->
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input type="text" id="tx-search" placeholder="Search description, notes..." class="w-full bg-slate-50 dark:bg-dark-bg border border-slate-200 dark:border-dark-border rounded-lg pl-9 pr-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200">
+            </div>
+
+            <!-- Account Filter -->
+            <select id="tx-filter-account" class="bg-slate-50 dark:bg-dark-bg border border-slate-200 dark:border-dark-border rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 cursor-pointer">
+              <option value="">All Accounts</option>
+            </select>
+
+            <!-- Category Filter -->
+            <select id="tx-filter-category" class="bg-slate-50 dark:bg-dark-bg border border-slate-200 dark:border-dark-border rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 cursor-pointer">
+              <option value="">All Categories</option>
+            </select>
+
+            <!-- Type Filter -->
+            <select id="tx-filter-type" class="bg-slate-50 dark:bg-dark-bg border border-slate-200 dark:border-dark-border rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-brand-500 text-slate-800 dark:text-slate-200 cursor-pointer">
+              <option value="">All Types</option>
+              <option value="expense">Expenses Only</option>
+              <option value="income">Income Only</option>
+              <option value="transfer">Transfers Only</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Transactions Table / Feed -->
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50/50 dark:bg-dark-bg/50 border-b border-slate-200 dark:border-dark-border text-slate-400 font-semibold uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">Date</th>
+                  <th class="py-3 px-4">Description</th>
+                  <th class="py-3 px-4">Category</th>
+                  <th class="py-3 px-4">Account</th>
+                  <th class="py-3 px-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="tx-table-body" class="divide-y divide-slate-100 dark:divide-dark-border">
+                <!-- Rendered via JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination Bar -->
+          <div class="p-3.5 border-t border-slate-200 dark:border-dark-border flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 bg-slate-50/30 dark:bg-dark-bg/30">
+            <span id="tx-pagination-info">Showing 0 of 0</span>
+            <div class="flex items-center gap-2">
+              <button id="tx-btn-prev" class="px-3 py-1 rounded bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-dark-hover transition">
+                Previous
+              </button>
+              <button id="tx-btn-next" class="px-3 py-1 rounded bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-dark-hover transition">
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ==================== TAB 5: BUDGETS ==================== -->
+      <section id="tab-budgets" class="tab-pane space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Monthly Spending Limits</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Keep track of your spending velocity and daily allowances.</p>
+          </div>
+        </div>
+
+        <div id="budgets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Rendered via JS -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 6: DEBTS & SPLITS ==================== -->
+      <section id="tab-debts" class="tab-pane space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Debts & Group Splits</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Track who owes you money and what you owe others.</p>
+          </div>
+        </div>
+
+        <!-- Debt Overview Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="card p-5 border-l-4 border-l-emerald-500">
+            <span class="text-xs font-semibold uppercase text-slate-400">Total Owed to You</span>
+            <div id="debt-total-owed" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">₹0.00</div>
+          </div>
+          <div class="card p-5 border-l-4 border-l-rose-500">
+            <span class="text-xs font-semibold uppercase text-slate-400">Total You Owe</span>
+            <div id="debt-total-owe" class="text-2xl font-bold font-mono text-rose-500 mt-1">₹0.00</div>
+          </div>
+        </div>
+
+        <!-- People Debt List -->
+        <div class="card p-5 space-y-3">
+          <h3 class="font-bold text-sm tracking-tight flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-brand-500"></i>
+            <span>People & Running Balances</span>
+          </h3>
+          <div id="debts-people-list" class="divide-y divide-slate-100 dark:divide-dark-border">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Account Ledger Modal Drawer -->
+  <div id="modal-ledger" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl animate-fade-in overflow-hidden">
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-slate-200 dark:border-dark-border flex items-center justify-between">
+        <div>
+          <h3 id="modal-ledger-title" class="font-bold text-base tracking-tight">Account Ledger</h3>
+          <p id="modal-ledger-subtitle" class="text-xs text-slate-400 mt-0.5">Chronological running balance</p>
+        </div>
+        <button id="modal-ledger-close" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-dark-hover transition text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Ledger Table -->
+      <div class="overflow-y-auto flex-1 p-0">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-slate-50/80 dark:bg-dark-bg/80 sticky top-0 border-b border-slate-200 dark:border-dark-border text-slate-400 uppercase text-[10px] tracking-wider">
+            <tr>
+              <th class="py-2.5 px-4">Date</th>
+              <th class="py-2.5 px-4">Description</th>
+              <th class="py-2.5 px-4 text-right">Amount</th>
+              <th class="py-2.5 px-4 text-right">Balance After</th>
+            </tr>
+          </thead>
+          <tbody id="modal-ledger-body" class="divide-y divide-slate-100 dark:divide-dark-border font-mono">
+            <!-- Rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 border-t border-slate-200 dark:border-dark-border bg-slate-50/50 dark:bg-dark-bg/50 flex justify-between items-center text-xs text-slate-500">
+        <span id="modal-ledger-count">0 transactions</span>
+        <button onclick="closeLedgerModal()" class="px-4 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-medium hover:bg-slate-300 dark:hover:bg-slate-600 transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Person Debt History Modal -->
+  <div id="modal-debt" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-2xl max-w-lg w-full max-h-[80vh] flex flex-col shadow-2xl animate-fade-in overflow-hidden">
+      <div class="p-5 border-b border-slate-200 dark:border-dark-border flex items-center justify-between">
+        <div>
+          <h3 id="modal-debt-title" class="font-bold text-base">Debt History</h3>
+          <p id="modal-debt-subtitle" class="text-xs text-slate-400">Split & settlement records</p>
+        </div>
+        <button id="modal-debt-close" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-dark-hover transition text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-debt-body" class="overflow-y-auto flex-1 p-5 space-y-3">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
