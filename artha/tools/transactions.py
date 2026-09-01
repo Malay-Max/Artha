@@ -44,10 +44,17 @@ def _reverse_balance_effect(db, tx: dict):
         else:
             db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
     elif tx["type"] == "transfer":
-        # Reverse transfer: add back to source, remove from destination
-        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
-        if tx["to_account_id"]:
-            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["to_account_id"]))
+        # Reverse transfer: credit source back, debit destination back (CC-aware)
+        if _is_credit_card(db, tx["account_id"]):
+            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+        else:
+            db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["account_id"]))
+
+        if tx.get("to_account_id"):
+            if _is_credit_card(db, tx["to_account_id"]):
+                db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (tx["amount"], tx["to_account_id"]))
+            else:
+                db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (tx["amount"], tx["to_account_id"]))
 
 
 def _handle_tags(db, transaction_id: int, tags: list[str]):
@@ -318,9 +325,17 @@ def update_transaction(
                 elif new_type == "expense":
                     _adjust_balance_for_expense(db, new_account_id, new_amount)
                 elif new_type == "transfer":
-                    db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (new_amount, new_account_id))
-                    if old_tx["to_account_id"]:
-                        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (new_amount, old_tx["to_account_id"]))
+                    dest_acc = old_tx.get("to_account_id")
+                    if _is_credit_card(db, new_account_id):
+                        db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (new_amount, new_account_id))
+                    else:
+                        db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (new_amount, new_account_id))
+
+                    if dest_acc:
+                        if _is_credit_card(db, dest_acc):
+                            db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (new_amount, dest_acc))
+                        else:
+                            db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (new_amount, dest_acc))
 
             # Build UPDATE query
             fields = []
