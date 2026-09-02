@@ -47,12 +47,18 @@ def create_recurring(
 
 @mcp.tool()
 def list_recurring() -> dict:
-    """Return all recurring payments (active and inactive)."""
+    """Return all recurring payments (active and inactive) with account and category details."""
     try:
         with get_db() as db:
             cursor = db.cursor()
             
-            cursor.execute("SELECT * FROM recurring ORDER BY next_due ASC")
+            cursor.execute("""
+                SELECT r.*, c.name as category_name, c.icon as category_icon, a.name as account_name
+                FROM recurring r
+                LEFT JOIN categories c ON r.category_id = c.id
+                LEFT JOIN accounts a ON r.account_id = a.id
+                ORDER BY r.next_due ASC
+            """)
             records = []
             for row in cursor.fetchall():
                 d = dict(row)
@@ -153,7 +159,7 @@ def delete_recurring(recurring_id: int) -> dict:
         return {"error": str(e)}
 
 @mcp.tool()
-def get_upcoming_payments(days_ahead: int = 7) -> dict:
+def get_upcoming_payments(days_ahead: int = 30) -> dict:
     """Return all active recurring payments where next_due is within the next N days."""
     try:
         with get_db() as db:
@@ -163,9 +169,12 @@ def get_upcoming_payments(days_ahead: int = 7) -> dict:
             end_date = today + timedelta(days=days_ahead)
             
             cursor.execute(
-                """SELECT * FROM recurring 
-                   WHERE is_active = 1 AND next_due <= ?
-                   ORDER BY next_due ASC""",
+                """SELECT r.*, c.name as category_name, c.icon as category_icon, a.name as account_name
+                   FROM recurring r
+                   LEFT JOIN categories c ON r.category_id = c.id
+                   LEFT JOIN accounts a ON r.account_id = a.id
+                   WHERE r.is_active = 1 AND r.next_due <= ?
+                   ORDER BY r.next_due ASC""",
                 (end_date.isoformat(),)
             )
             

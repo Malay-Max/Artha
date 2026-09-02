@@ -6,6 +6,7 @@ let currentYear = new Date().getFullYear();
 
 let txOffset = 0;
 const txLimit = 15;
+let txSelectedTag = '';
 
 // Chart.js instances
 let categoryChart = null;
@@ -15,6 +16,8 @@ let dailyChart = null;
 // Cache data
 let accountsCache = [];
 let categoriesCache = [];
+let tagsCache = [];
+let recurringFilter = 'all'; // 'all' or 'active'
 
 // Helper for cache-busted fetch
 async function apiFetch(url) {
@@ -41,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initModals();
   initTxFilters();
+  initRecurringFilters();
   initAutoSync();
 
   // Initial load
@@ -144,6 +148,7 @@ function switchTab(tabId) {
   if (tabId === 'analytics') loadAnalyticsTab();
   if (tabId === 'accounts') loadAccountsTab();
   if (tabId === 'transactions') loadTransactionsTab();
+  if (tabId === 'recurring') loadRecurringTab();
   if (tabId === 'budgets') loadBudgetsTab();
   if (tabId === 'debts') loadDebtsTab();
 
@@ -168,14 +173,16 @@ function formatINR(val) {
 
 async function loadDashboardData() {
   try {
-    const [overviewData, accountsData, categoriesData] = await Promise.all([
+    const [overviewData, accountsData, categoriesData, tagsData] = await Promise.all([
       apiFetch(`/api/overview?month=${currentMonth}&year=${currentYear}`),
       apiFetch('/api/accounts'),
       apiFetch('/api/categories?type=expense'),
+      apiFetch('/api/tags'),
     ]);
 
     accountsCache = accountsData.accounts || [];
     categoriesCache = categoriesData.categories || [];
+    tagsCache = tagsData.tags || [];
 
     updateFilterDropdowns();
     renderOverview(overviewData);
@@ -183,6 +190,7 @@ async function loadDashboardData() {
     if (currentTab === 'analytics') await loadAnalyticsTab();
     if (currentTab === 'accounts') await loadAccountsTab();
     if (currentTab === 'transactions') await loadTransactionsTab();
+    if (currentTab === 'recurring') await loadRecurringTab();
     if (currentTab === 'budgets') await loadBudgetsTab();
     if (currentTab === 'debts') await loadDebtsTab();
   } catch (err) {
@@ -215,6 +223,32 @@ function updateFilterDropdowns() {
     });
     catSel.value = curVal;
   }
+
+  // Tags Filter Bar
+  const tagsBar = document.getElementById('tx-tags-bar');
+  if (tagsBar) {
+    tagsBar.innerHTML = '<span class="text-[11px] text-slate-400 font-medium mr-1">Tags:</span>';
+    tagsBar.innerHTML += `
+      <button onclick="filterByTag('')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${!txSelectedTag ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300'}">
+        All
+      </button>
+    `;
+    tagsCache.forEach((t) => {
+      const isSel = txSelectedTag === t.name;
+      tagsBar.innerHTML += `
+        <button onclick="filterByTag('${t.name}')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${isSel ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300'}">
+          #${t.name} <span class="opacity-60 text-[9px]">(${t.usage_count})</span>
+        </button>
+      `;
+    });
+  }
+}
+
+function filterByTag(tagName) {
+  txSelectedTag = tagName;
+  txOffset = 0;
+  updateFilterDropdowns();
+  loadTransactionsTab();
 }
 
 // ==================== TAB 1: OVERVIEW RENDERING ====================
@@ -224,6 +258,7 @@ function renderOverview(data) {
   const summary = data.summary || {};
   const budgets = data.budgets || [];
   const recentTxs = data.recent_transactions || [];
+  const upcomingCount = data.upcoming_bills_count || 0;
 
   // 1. KPI Cards
   const elNw = document.getElementById('kpi-net-worth');
@@ -244,6 +279,18 @@ function renderOverview(data) {
   if (elSavVal) elSavVal.textContent = formatINR(summary.savings);
   const elSavRate = document.getElementById('kpi-savings-rate');
   if (elSavRate) elSavRate.textContent = `${(summary.savings_rate || 0).toFixed(1)}%`;
+
+  // Upcoming Bills Banner
+  const banner = document.getElementById('overview-upcoming-banner');
+  const bannerText = document.getElementById('overview-upcoming-text');
+  if (banner && bannerText) {
+    if (upcomingCount > 0) {
+      banner.classList.remove('hidden');
+      bannerText.textContent = `You have ${upcomingCount} upcoming bill${upcomingCount > 1 ? 's' : ''} scheduled in the next 30 days.`;
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
 
   // Overall Budget status
   const overallBudget = budgets.find((b) => b.category_id === null) || budgets[0];
@@ -868,6 +915,7 @@ async function loadTransactionsTab() {
   if (accountId) params.append('account_id', accountId);
   if (categoryId) params.append('category_id', categoryId);
   if (type) params.append('type', type);
+  if (txSelectedTag) params.append('tag', txSelectedTag);
 
   try {
     const data = await apiFetch(`/api/transactions?${params.toString()}`);
@@ -890,7 +938,7 @@ async function loadTransactionsTab() {
         const amountPrefix = isExpense ? '-' : isIncome ? '+' : '';
         const amountColor = isExpense ? 'text-rose-500' : isIncome ? 'text-emerald-500' : 'text-blue-500';
 
-        const tagBadges = tx.tags && tx.tags.length ? `<div class="flex flex-wrap gap-1 mt-1">${tx.tags.map((t) => `<span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[9px] text-slate-600 dark:text-slate-300">#${t}</span>`).join('')}</div>` : '';
+        const tagBadges = tx.tags && tx.tags.length ? `<div class="flex flex-wrap gap-1 mt-1">${tx.tags.map((t) => `<button onclick="filterByTag('${t}')" class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[9px] text-slate-600 dark:text-slate-300 hover:bg-slate-300">#${t}</button>`).join('')}</div>` : '';
 
         // 1. Desktop Table Row
         if (tbody) {
@@ -942,7 +990,151 @@ async function loadTransactionsTab() {
   }
 }
 
-// ==================== TAB 5: BUDGETS ====================
+// ==================== TAB 5: RECURRING & BILLS ====================
+
+function initRecurringFilters() {
+  const btnAll = document.getElementById('rec-filter-all');
+  const btnActive = document.getElementById('rec-filter-active');
+
+  if (btnAll && btnActive) {
+    btnAll.addEventListener('click', () => {
+      recurringFilter = 'all';
+      btnAll.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-brand-500 text-white';
+      btnActive.className = 'px-2 py-0.5 rounded text-xs font-semibold text-slate-400 hover:text-slate-200';
+      loadRecurringTab();
+    });
+
+    btnActive.addEventListener('click', () => {
+      recurringFilter = 'active';
+      btnActive.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-brand-500 text-white';
+      btnAll.className = 'px-2 py-0.5 rounded text-xs font-semibold text-slate-400 hover:text-slate-200';
+      loadRecurringTab();
+    });
+  }
+}
+
+async function loadRecurringTab() {
+  try {
+    const data = await apiFetch('/api/recurring');
+    const recurringList = data.recurring || [];
+    const upcomingList = data.upcoming || [];
+
+    // 1. KPI Cards
+    const elCost = document.getElementById('rec-monthly-cost');
+    if (elCost) elCost.textContent = `${formatINR(data.monthly_burn)}/mo`;
+
+    const activeCount = recurringList.filter((r) => r.is_active).length;
+    const elActive = document.getElementById('rec-active-count');
+    if (elActive) elActive.textContent = activeCount;
+
+    const elUpCount = document.getElementById('rec-upcoming-count');
+    if (elUpCount) elUpCount.textContent = upcomingList.length;
+
+    // 2. Render Upcoming List
+    const upContainer = document.getElementById('recurring-upcoming-list');
+    if (upContainer) {
+      upContainer.innerHTML = '';
+      if (upcomingList.length === 0) {
+        upContainer.innerHTML = '<p class="text-xs text-slate-400 p-4 text-center">No bills due in the next 30 days.</p>';
+      } else {
+        upcomingList.forEach((item) => {
+          const days = item.days_until_due;
+          let badgeText = `Due in ${days} days`;
+          let badgeClass = 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+
+          if (days === 0) {
+            badgeText = 'Due Today!';
+            badgeClass = 'bg-rose-500/10 text-rose-500 border border-rose-500/20 font-bold';
+          } else if (days === 1) {
+            badgeText = 'Due Tomorrow';
+            badgeClass = 'bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold';
+          } else if (days < 0) {
+            badgeText = `${Math.abs(days)}d Overdue`;
+            badgeClass = 'bg-rose-500 text-white font-bold';
+          } else if (days <= 5) {
+            badgeClass = 'bg-amber-500/10 text-amber-500 border border-amber-500/20';
+          }
+
+          upContainer.innerHTML += `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="calendar" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 block truncate">${item.description}</span>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                    <span class="font-mono">${item.next_due}</span>
+                    <span>•</span>
+                    <span class="truncate">${item.account_name || 'Account not set'}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <span class="font-mono font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 block">${formatINR(item.amount)}</span>
+                <span class="px-2 py-0.5 rounded text-[9px] sm:text-[10px] inline-block mt-0.5 ${badgeClass}">${badgeText}</span>
+              </div>
+            </div>
+          `;
+        });
+      }
+    }
+
+    // 3. Render All Recurring List
+    const allContainer = document.getElementById('recurring-all-list');
+    if (allContainer) {
+      allContainer.innerHTML = '';
+      const filtered = recurringFilter === 'active' ? recurringList.filter((r) => r.is_active) : recurringList;
+
+      if (filtered.length === 0) {
+        allContainer.innerHTML = `
+          <div class="card p-6 text-center text-slate-400 space-y-1.5">
+            <i data-lucide="repeat" class="w-6 h-6 mx-auto text-slate-500"></i>
+            <p class="font-medium text-xs">No recurring subscriptions recorded.</p>
+            <p class="text-[11px]">Add subscriptions via Telegram anytime (e.g., <em>"Add Netflix ₹649 monthly subscription"</em>).</p>
+          </div>
+        `;
+      } else {
+        filtered.forEach((r) => {
+          const isAct = r.is_active;
+          allContainer.innerHTML += `
+            <div class="p-3 sm:p-4 rounded-xl bg-slate-50 dark:bg-dark-bg/60 border border-slate-100 dark:border-dark-border flex items-center justify-between gap-3 ${!isAct ? 'opacity-60' : ''}">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${isAct ? 'bg-brand-500/10 text-brand-500' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'} flex items-center justify-center flex-shrink-0">
+                  <i data-lucide="repeat" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${r.description}</span>
+                    ${r.auto_log ? '<span class="px-1.5 py-0.2 rounded bg-blue-500/10 text-blue-500 text-[9px] font-bold">Auto-Log</span>' : ''}
+                    ${!isAct ? '<span class="px-1.5 py-0.2 rounded bg-slate-500/10 text-slate-400 text-[9px] font-bold">Paused</span>' : ''}
+                  </div>
+                  <div class="text-[10px] sm:text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                    <span class="capitalize font-medium text-slate-600 dark:text-slate-300">${r.frequency}</span>
+                    <span>•</span>
+                    <span>Next: <strong class="font-mono text-slate-700 dark:text-slate-300">${r.next_due}</strong></span>
+                    <span>•</span>
+                    <span class="truncate">${r.category_name || 'General'}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <span class="font-mono font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">${formatINR(r.amount)}</span>
+                <span class="text-[10px] text-slate-400 block capitalize">/${r.frequency === 'custom' ? r.frequency_days + 'd' : r.frequency}</span>
+              </div>
+            </div>
+          `;
+        });
+      }
+    }
+
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    console.error('Recurring tab error:', err);
+  }
+}
+
+// ==================== TAB 6: BUDGETS ====================
 
 async function loadBudgetsTab() {
   try {
@@ -1003,7 +1195,7 @@ async function loadBudgetsTab() {
   }
 }
 
-// ==================== TAB 6: DEBTS & SPLITS ====================
+// ==================== TAB 7: DEBTS & SPLITS ====================
 
 async function loadDebtsTab() {
   try {

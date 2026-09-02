@@ -11,6 +11,8 @@ from artha.tools.accounts import get_net_worth, list_accounts
 from artha.tools.budgets import get_budget_status
 from artha.tools.categories import list_categories
 from artha.tools.debts import get_debt_with, list_debts
+from artha.tools.export import export_transactions
+from artha.tools.recurring import get_upcoming_payments, list_recurring
 from artha.tools.reports import (
     get_account_ledger,
     get_account_summary,
@@ -20,6 +22,7 @@ from artha.tools.reports import (
     get_top_expenses,
     get_trends,
 )
+from artha.tools.tags import list_tags
 from artha.tools.transactions import list_transactions
 
 STATIC_DIR = pathlib.Path(__file__).parent / "static"
@@ -75,8 +78,9 @@ def register_web_routes(mcp: FastMCP):
         nw = get_net_worth()
         summary = get_summary(month=month, year=year)
         budget_status = get_budget_status(month=month, year=year)
-        recent_txs = list_transactions(limit=10)
+        recent_txs = list_transactions(limit=15)
         categories = get_category_breakdown(month=month, year=year, type="expense")
+        upcoming = get_upcoming_payments(days_ahead=30)
 
         return _api_json({
             "status": "success",
@@ -86,6 +90,7 @@ def register_web_routes(mcp: FastMCP):
             "budgets": budget_status.get("budgets", []),
             "recent_transactions": recent_txs.get("transactions", []),
             "top_categories": categories.get("breakdown", [])[:5],
+            "upcoming_bills_count": len(upcoming.get("upcoming", [])),
         })
 
     @mcp.custom_route("/api/accounts", methods=["GET"])
@@ -176,6 +181,76 @@ def register_web_routes(mcp: FastMCP):
         person_id = request.path_params.get("person_id")
         history = get_debt_with(person_id=person_id)
         return _api_json(history)
+
+    @mcp.custom_route("/api/recurring", methods=["GET"])
+    async def api_recurring(request: Request):
+        """Recurring payments, subscriptions, and upcoming bills."""
+        rec_data = list_recurring()
+        up_data = get_upcoming_payments(days_ahead=30)
+        
+        all_recurring = rec_data.get("recurring", [])
+        
+        # Calculate normalized monthly cost
+        monthly_cost = 0.0
+        for r in all_recurring:
+            if not r.get("is_active"):
+                continue
+            amt = float(r.get("amount", 0))
+            freq = r.get("frequency", "monthly")
+            if freq == "monthly":
+                monthly_cost += amt
+            elif freq == "yearly":
+                monthly_cost += amt / 12.0
+            elif freq == "quarterly":
+                monthly_cost += amt / 3.0
+            elif freq == "weekly":
+                monthly_cost += amt * 4.33
+            elif freq == "daily":
+                monthly_cost += amt * 30.0
+
+        return _api_json({
+            "status": "success",
+            "total_count": len(all_recurring),
+            "monthly_burn": round(monthly_cost, 2),
+            "recurring": all_recurring,
+            "upcoming": up_data.get("upcoming", []),
+        })
+
+    @mcp.custom_route("/api/tags", methods=["GET"])
+    async def api_tags(request: Request):
+        """List all tags with usage counts."""
+        tags = list_tags()
+        return _api_json(tags)
+
+    @mcp.custom_route("/api/export", methods=["GET"])
+    async def api_export(request: Request):
+        """Export transactions directly as CSV or JSON file download."""
+        fmt = request.query_params.get("format", "csv").lower()
+        date_from = request.query_params.get("date_from")
+        date_to = request.query_params.get("date_to")
+        
+        res = export_transactions(date_from=date_from, date_to=date_to, format=fmt)
+        
+        if fmt == "csv":
+            csv_data = res.get("data", "")
+            return Response(
+                csv_data,
+                media_type="text/csv",
+                headers={
+                    "Content-Disposition": 'attachment; filename="artha_transactions.csv"',
+                    **NO_CACHE_HEADERS
+                }
+            )
+        else:
+            json_data = res.get("data", [])
+            return Response(
+                str(json_data),
+                media_type="application/json",
+                headers={
+                    "Content-Disposition": 'attachment; filename="artha_transactions.json"',
+                    **NO_CACHE_HEADERS
+                }
+            )
 
     @mcp.custom_route("/api/categories", methods=["GET"])
     async def api_categories(request: Request):
